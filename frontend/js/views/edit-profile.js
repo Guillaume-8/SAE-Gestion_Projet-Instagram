@@ -6,6 +6,9 @@
 
 import { getCurrentUser, updateProfile, DEFAULT_AVATAR } from '../api.js';
 import {showToast} from '../toast.js';
+import {
+  FILTRES, chargerImage, dessinerFiltre, creerVignette,
+} from '../filters.js';
 
 /**
  * Rend le squelette HTML de la vue Edit Profile.
@@ -60,6 +63,14 @@ export function render() {
               <input type="file" id="input-avatar-file" accept="image/png, image/jpeg, image/webp, image/gif" hidden>
               <span id="avatar-file-name" class="avatar-file-name"></span>
             </div>
+          </div>
+
+          <div class="form-group" id="avatar-filters" hidden>
+            <label>Filtre de la photo</label>
+            <div class="filter-strip" id="avatar-filter-strip"></div>
+            <span class="field-hint">
+              Le filtre est appliqué à la photo de profil enregistrée.
+            </span>
           </div>
 
           <div class="form-group">
@@ -132,54 +143,96 @@ const TAILLE_MAX_AVATAR = 512;
 const TAILLE_MAX_DATA_URL = 300000;
 
 /**
- * Lit un fichier image, le redimensionne dans un canvas et renvoie un
- * data URL compressé.
- *
- * @param {File} fichier Image choisie par l'utilisateur.
- * @return {Promise<string>} Data URL prêt à être enregistré.
+ * Canvas hors écran et pixels d'origine de la photo de profil choisie.
+ * Conservés pour pouvoir réappliquer un filtre sans cumul.
  */
-function redimensionnerImage(fichier) {
-  return new Promise((resolve, reject) => {
-    const lecteur = new FileReader();
+let avatarOrigine = null;
+let avatarCanvas = null;
+let filtreAvatar = 'original';
 
-    lecteur.onerror = () => reject(new Error('Impossible de lire ce fichier.'));
-    lecteur.onload = () => {
-      const image = new Image();
+/**
+ * Convertit le canvas courant en data URL et met à jour l'aperçu,
+ * le champ caché et l'indication de taille.
+ *
+ * @param {File} fichier Fichier d'origine (pour le nom affiché).
+ * @return {void}
+ */
+function exporterAvatar(fichier) {
+  // JPEG systématique : compact et compatible avec la limite de 200 Ko.
+  const dataUrl = avatarCanvas.toDataURL('image/jpeg', 0.85);
 
-      image.onerror = () => reject(new Error('Ce fichier n\u2019est pas une image valide.'));
-      image.onload = () => {
-        const ratio = Math.min(1, TAILLE_MAX_AVATAR / Math.max(image.width, image.height));
-        const largeur = Math.max(1, Math.round(image.width * ratio));
-        const hauteur = Math.max(1, Math.round(image.height * ratio));
+  document.getElementById('input-avatar').value = dataUrl;
+  document.getElementById('avatar-preview').src = dataUrl;
 
-        const canvas = document.createElement('canvas');
-        canvas.width = largeur;
-        canvas.height = hauteur;
-        canvas.getContext('2d').drawImage(image, 0, 0, largeur, hauteur);
+  const nom = fichier ? fichier.name : 'photo';
+  document.getElementById('avatar-file-name').textContent =
+    '📄 ' + nom + ' (' + Math.round(dataUrl.length / 1024) + ' Ko' +
+    (filtreAvatar === 'original' ? '' : ', filtre ' + filtreAvatar) + ')';
+}
 
-        // PNG conservé pour la transparence, JPEG sinon (plus léger).
-        const format = fichier.type === 'image/png' || fichier.type === 'image/gif' ?
-          'image/png' : 'image/jpeg';
+/**
+ * Construit la bande de vignettes de filtres pour la photo de profil.
+ *
+ * @param {ImageData} origine Pixels de la photo redimensionnée.
+ * @param {File} fichier Fichier d'origine.
+ * @return {void}
+ */
+function afficherFiltresAvatar(origine, fichier) {
+  const bande = document.getElementById('avatar-filter-strip');
+  bande.innerHTML = '';
 
-        resolve(canvas.toDataURL(format, 0.85));
-      };
+  FILTRES.forEach((filtre) => {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'filter-thumb' +
+      (filtre.id === 'original' ? ' active' : '');
+    bouton.dataset.filter = filtre.id;
+    bouton.title = filtre.label;
 
-      image.src = lecteur.result;
-    };
+    bouton.appendChild(creerVignette(origine, filtre.id));
 
-    lecteur.readAsDataURL(fichier);
+    const libelle = document.createElement('span');
+    libelle.className = 'filter-thumb-label';
+    libelle.textContent = filtre.label;
+    bouton.appendChild(libelle);
+
+    bouton.addEventListener('click', () => {
+      filtreAvatar = filtre.id;
+      dessinerFiltre(avatarCanvas, origine, filtre.id);
+      exporterAvatar(fichier);
+      bande.querySelectorAll('.filter-thumb').forEach((autre) => {
+        autre.classList.toggle('active', autre === bouton);
+      });
+    });
+
+    bande.appendChild(bouton);
   });
+
+  document.getElementById('avatar-filters').hidden = false;
+}
+
+/**
+ * Masque la bande de filtres et oublie l'image chargée.
+ * @return {void}
+ */
+function masquerFiltresAvatar() {
+  const champ = document.getElementById('avatar-filters');
+  if (champ) champ.hidden = true;
+  const bande = document.getElementById('avatar-filter-strip');
+  if (bande) bande.innerHTML = '';
+  avatarOrigine = null;
+  avatarCanvas = null;
+  filtreAvatar = 'original';
 }
 
 /**
  * Gère la sélection d'un fichier image local pour l'avatar.
- * L'image est redimensionnée puis convertie en data URL, qui sera
- * enregistré en base.
+ * L'image est redimensionnée, proposée avec des filtres, puis convertie
+ * en data URL qui sera enregistré en base.
  */
 function handleAvatarFileSelect() {
   const fileInput = document.getElementById('input-avatar-file');
   const fileNameSpan = document.getElementById('avatar-file-name');
-  const urlInput = document.getElementById('input-avatar');
 
   fileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -192,22 +245,27 @@ function handleAvatarFileSelect() {
     }
 
     try {
-      const dataUrl = await redimensionnerImage(file);
+      const {canvas, imageData} = await chargerImage(file, TAILLE_MAX_AVATAR);
 
-      if (dataUrl.length > TAILLE_MAX_DATA_URL) {
+      avatarCanvas = canvas;
+      avatarOrigine = imageData;
+      filtreAvatar = 'original';
+
+      dessinerFiltre(avatarCanvas, avatarOrigine, 'original');
+      exporterAvatar(file);
+
+      if (document.getElementById('input-avatar').value.length > TAILLE_MAX_DATA_URL) {
         showToast('Image trop lourde même après compression. Choisissez-en une autre.', 'error');
         fileInput.value = '';
+        masquerFiltresAvatar();
         return;
       }
 
-      // Le data URL compressé est ce qui sera enregistré en base.
-      urlInput.value = dataUrl;
-      document.getElementById('avatar-preview').src = dataUrl;
-      fileNameSpan.textContent = '📄 ' + file.name +
-        ' (redimensionnée, ' + Math.round(dataUrl.length / 1024) + ' Ko)';
+      afficherFiltresAvatar(avatarOrigine, file);
     } catch (erreur) {
       showToast(erreur.message, 'error');
       fileInput.value = '';
+      fileNameSpan.textContent = '';
     }
   });
 
@@ -273,7 +331,13 @@ async function handleEditSubmit(event) {
 export async function mount() {
   await loadUserData();
 
-  document.getElementById('input-avatar').addEventListener('input', updateAvatarPreview);
+  document.getElementById('input-avatar').addEventListener('input', (e) => {
+    updateAvatarPreview();
+    // Saisie manuelle d'une URL : les filtres ne s'appliquent plus.
+    if (!e.target.value.startsWith('data:image/')) {
+      masquerFiltresAvatar();
+    }
+  });
   handleAvatarFileSelect();
   document.getElementById('edit-profile-form').addEventListener('submit', handleEditSubmit);
   document.getElementById('btn-cancel').addEventListener('click', () => {
