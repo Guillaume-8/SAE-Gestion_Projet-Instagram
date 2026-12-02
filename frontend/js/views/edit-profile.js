@@ -9,6 +9,7 @@ import {showToast} from '../toast.js';
 import {
   FILTRES, chargerImage, dessinerFiltre, creerVignette,
 } from '../filters.js';
+import {analyserImage} from '../moderation-adaptateur.js';
 
 /**
  * Rend le squelette HTML de la vue Edit Profile.
@@ -245,7 +246,18 @@ function handleAvatarFileSelect() {
     }
 
     try {
-      const {canvas, imageData} = await chargerImage(file, TAILLE_MAX_AVATAR);
+      fileNameSpan.textContent = '🔍 Analyse de l\u2019image…';
+
+      // Modération : sur la photo de profil, il n'y a pas de modérateur
+      // derrière, donc c'est la copie pixellisée qui est envoyée.
+      const analyse = await analyserImage(file);
+      const fichierAvatar = analyse.censoredFile || file;
+
+      if (analyse.censoredFile) {
+        showToast('Contenu repéré : la photo sera enregistrée pixellisée.', 'info');
+      }
+
+      const {canvas, imageData} = await chargerImage(fichierAvatar, TAILLE_MAX_AVATAR);
 
       avatarCanvas = canvas;
       avatarOrigine = imageData;

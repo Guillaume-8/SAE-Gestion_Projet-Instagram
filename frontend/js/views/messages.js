@@ -9,6 +9,7 @@
 import { getConversations } from '../api.js';
 import {showToast} from '../toast.js';
 import {addNotification} from '../notification.js';
+import {analyserImage} from '../moderation-adaptateur.js';
 
 let currentConversationId = null;
 let conversationsData = [];
@@ -1408,9 +1409,15 @@ export async function mount() {
   });
   byId('group-details-close').addEventListener('click', closeGroupDetails);
   byId('group-photo-edit').addEventListener('click', () => byId('group-photo-input').click());
-  byId('group-photo-input').addEventListener('change', (event) => {
-    const file = event.target.files[0];
-    if (!file || !currentConversationId) return;
+  byId('group-photo-input').addEventListener('change', async (event) => {
+    const fichierChoisi = event.target.files[0];
+    if (!fichierChoisi || !currentConversationId) return;
+
+    const analyse = await analyserImage(fichierChoisi);
+    const file = analyse.censoredFile || fichierChoisi;
+    if (analyse.censoredFile) {
+      showToast('Contenu repéré : photo de groupe pixellisée.', 'info');
+    }
 
     const formData = new FormData();
     formData.append('photo', file);
@@ -1535,14 +1542,26 @@ export async function mount() {
     imageUploadInput.click();
   });
 
-  imageUploadInput.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file || !currentConversationId) return;
+  imageUploadInput.addEventListener('change', async (e) => {
+    const fichierChoisi = e.target.files[0];
+    if (!fichierChoisi || !currentConversationId) return;
 
     const currentUser = getCurrentPseudo();
     if (!currentUser || !currentConversationId) return;
 
-    const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+    const mediaType = fichierChoisi.type.startsWith('video/') ? 'video' : 'image';
+
+    // Modération : en messagerie il n'y a pas de modérateur, donc une image
+    // repérée part pixellisée. Si l'analyse est indisponible, on envoie
+    // l'originale (le module ne bloque jamais l'envoi).
+    let file = fichierChoisi;
+    if (mediaType === 'image') {
+      const analyse = await analyserImage(fichierChoisi);
+      if (analyse.censoredFile) {
+        file = analyse.censoredFile;
+        showToast('Contenu repéré : image pixellisée avant envoi.', 'info');
+      }
+    }
 
     const formData = new FormData();
     formData.append('media', file);

@@ -3997,3 +3997,21 @@ input:disabled + .slider {
 .post-media-container.media-missing {
   background: linear-gradient(135deg, rgba(127, 127, 127, 0.10), rgba(127, 127, 127, 0.22));
 }
+
+/* --- Statut de la modération automatique (publication) --- */
+
+.moderation-status {
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  background: rgba(127, 127, 127, 0.10);
+  border: 1px solid var(--border-color);
+}
+
+.moderation-status[data-etat="indisponible"] {
+  color: var(--text-secondary);
+  font-style: italic;
+}

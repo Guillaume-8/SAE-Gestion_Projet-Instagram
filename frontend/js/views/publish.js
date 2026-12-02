@@ -9,6 +9,9 @@ import {addNotification} from '../notification.js';
 import {
   FILTRES, chargerImage, dessinerFiltre, creerVignette, exporterBlob,
 } from '../filters.js';
+import {
+  analyserImage, preparerModeration, messageModeration,
+} from '../moderation-adaptateur.js';
 
 let selectedFile = null;
 let selectedMediaType = null;
@@ -20,6 +23,11 @@ let imageOrigine = null;
 let canvasApercu = null;
 /** Filtre actuellement sélectionné ('original' par défaut). */
 let filtreCourant = 'original';
+
+/** Zones repérées par la modération, transmises à la création. */
+let detectionsModeration = [];
+/** Invalide une analyse en cours si l'utilisateur change de fichier. */
+let compteurSelection = 0;
 
 /**
  * Rend le squelette HTML de la vue Publication.
@@ -41,6 +49,8 @@ export function render() {
           <div class="upload-preview hidden" id="upload-preview"></div>
           <input type="file" id="file-input" accept="image/*,video/*" hidden>
         </div>
+
+        <p class="moderation-status" id="publish-moderation" hidden></p>
 
         <button class="btn-change-media hidden" id="btn-change-media">Changer le média</button>
 
@@ -185,6 +195,36 @@ function construireVignettes(origine) {
 }
 
 /**
+ * Analyse l'image en arrière-plan (modération) sans bloquer l'interface.
+ *
+ * Le résultat n'empêche jamais la publication : il l'accompagne (signalement
+ * automatique) et il est affiché sous la zone d'upload.
+ *
+ * @param {File} fichier Image sélectionnée.
+ * @return {void}
+ */
+function analyserEnArrierePlan(fichier) {
+  const statut = document.getElementById('publish-moderation');
+  if (!statut) return;
+
+  const selection = ++compteurSelection;
+  detectionsModeration = [];
+  statut.textContent = '🔍 Analyse de l\u2019image en cours…';
+  statut.hidden = false;
+
+  analyserImage(fichier).then((resultat) => {
+    // L'utilisateur a changé de fichier entre-temps : on ignore ce résultat.
+    if (selection !== compteurSelection) return;
+    detectionsModeration = resultat.detections;
+    statut.textContent = messageModeration(resultat);
+    statut.dataset.etat = resultat.disponible ? 'analyse' : 'indisponible';
+  }).catch(() => {
+    if (selection !== compteurSelection) return;
+    statut.textContent = 'ℹ️ Vérification automatique indisponible : l\u2019envoi reste possible.';
+  });
+}
+
+/**
  * Masque la bande de filtres (vidéo, ou sélection réinitialisée).
  * @return {void}
  */
@@ -239,6 +279,7 @@ async function handleFileSelect(file) {
   } else {
     try {
       await afficherImageAvecFiltres(file, preview);
+      analyserEnArrierePlan(file);
     } catch (erreur) {
       errorEl.textContent = erreur.message ||
         'Impossible de préparer cette image.';
@@ -272,6 +313,14 @@ function resetMediaSelection() {
   const publishBtn = document.getElementById('btn-publish');
 
   masquerFiltres();
+  compteurSelection++;
+  detectionsModeration = [];
+  const statutModeration = document.getElementById('publish-moderation');
+  if (statutModeration) {
+    statutModeration.hidden = true;
+    statutModeration.textContent = '';
+    delete statutModeration.dataset.etat;
+  }
   preview.innerHTML = '';
   placeholder.classList.remove('hidden');
   preview.classList.add('hidden');
@@ -314,6 +363,7 @@ async function handlePublishSubmit() {
       mediaType: selectedMediaType,
       caption: fullCaption,
       visibility: visibility,
+      moderationDetections: detectionsModeration,
     });
 
     addNotification('info', 'Votre publication a été mise en ligne');
@@ -338,6 +388,9 @@ async function handlePublishSubmit() {
  * Monte la vue : installe les event listeners.
  */
 export function mount() {
+  // Chargement des détecteurs en arrière-plan : sans effet visible tant que
+  // l'utilisateur n'a pas choisi d'image.
+  preparerModeration();
   const uploadZone = document.getElementById('upload-zone');
   const fileInput = document.getElementById('file-input');
   const changeBtn = document.getElementById('btn-change-media');

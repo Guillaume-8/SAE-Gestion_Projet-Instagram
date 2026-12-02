@@ -176,6 +176,12 @@ citées, réactions, édition et suppression avec historique, photos, vidéos,
 messages vocaux, GIF, indicateur de saisie, détails et photo de groupe,
 notifications sonores et navigateur.
 
+**Modération** — analyse des images dans le navigateur avant envoi (nudité
+NudeNet v3, doigt d'honneur MediaPipe) : signalement automatique des
+publications, pixellisation pour la photo de profil et la messagerie. Si le
+modèle `models/nudenet-320n.onnx` ne marche pas pour x raison, l'application continue de fonctionner et
+l'interface l'indique.
+
 **Interface** — thème clair/sombre, responsive (menu hamburger), lightbox,
 skeletons de chargement, repli automatique sur des données de démonstration
 quand l'API est indisponible.
@@ -189,8 +195,8 @@ quand l'API est indisponible.
 ├── frontend/
 │   ├── index.html              # coquille SPA
 │   ├── instaclone.conf         # VirtualHost Apache
-│   ├── css/style.css           # styles + thèmes
-│   ├── assets/images/posts/    # images de démonstration (mock)
+|   |__ css/style.css           # styles + thèmes
+│   ├── assets/images/          # images de démonstration + avatar par defaut(mock)
 │   ├── demo-filtres/           # démo isolée du module de filtres
 │   └── js/
 │       ├── router.js           # routeur par hash
@@ -204,11 +210,20 @@ quand l'API est indisponible.
 │       ├── filters.js          # filtres photo (Canvas, avant publication)
 │       ├── toast.js · menu.js · image-helper.js · mock-data.js
 │       └── views/              # 12 vues (login, profile, messages, …)
+│       └── menu.js
+│       └── image-helper.js
+│       └── mock-data.js
+│       └── moderation.js
+│       └── moderation-adaptateur.js
+│       └── vendor/
+|__ models/
+
 ├── backend-api/
 │   ├── server.js               # API REST (21 routes)
 │   ├── upload-utils.js         # nommage sûr des fichiers (UUID + extension)
 │   ├── auth.js · db.js · config.js
 │   └── uploads/                # médias des publications
+│   └── bdd.js
 ├── backend-messagerie/
 │   ├── index.js                # API + Socket.io
 │   ├── bdd.js                  # accès SQLite

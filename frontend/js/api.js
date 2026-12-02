@@ -235,6 +235,11 @@ export async function createPost(postData) {
       formData.append('media', postData.mediaFile);
       formData.append('caption', postData.caption);
       formData.append('visibility', postData.visibility);
+      // Indication pour le serveur (il doit refaire sa propre analyse).
+      formData.append(
+        'moderationLabels',
+        JSON.stringify((postData.moderationDetections || []).map((z) => z.label)),
+      );
 
       const response = await apiFetch('/posts', {
         method: 'POST',
@@ -247,7 +252,19 @@ export async function createPost(postData) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.error || `Erreur: ${response.status}`);
       } else {
-        return mapRealPost(await response.json());
+        const publication = mapRealPost(await response.json());
+        const detections = postData.moderationDetections || [];
+
+        // Contenu repéré : signalement automatique, sans bloquer la publication.
+        if (detections.length > 0 && publication && publication.id) {
+          const motif = 'Détection automatique : ' +
+            detections.map((zone) => zone.label).join(', ');
+          reportPost(publication.id, motif).catch((erreur) => {
+            console.warn('Signalement automatique impossible :', erreur.message);
+          });
+        }
+
+        return publication;
       }
     } catch (error) {
       if (!(error instanceof ApiUnavailable)) throw error;
