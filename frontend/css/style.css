@@ -4050,3 +4050,21 @@ input:disabled + .slider {
   display: inline-block;
   text-decoration: none;
 }
+
+/* --- Bouton d'options des messages envoyés --- */
+
+.msg-more {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: 0.65;
+  transition: opacity 0.15s ease;
+}
+
+.msg-more:hover {
+  opacity: 1;
+}

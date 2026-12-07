@@ -684,6 +684,7 @@ function appendMessage(idMessage, sender, text, dateString, reactions = [], isEd
     '<span style="display:flex; gap:5px; align-items:center;">' +
     (isEdited ? '<span class="edited-badge" data-history="' + idMessage + '" title="Voir l\'historique">(Modifié)</span>' : '') +
     '<span>' + timeStr + '</span>' +
+    (isMe ? '<button class="msg-more" data-msg="' + idMessage + '" title="Modifier ou supprimer">⋯</button>' : '') +
     '</span>' +
     '</span>' +
     '</div>' +
@@ -821,6 +822,30 @@ function updateTypingStatus() {
  * @param {boolean} isMe Message envoyé par l'utilisateur courant.
  * @param {string} senderName Nom de l'expéditeur.
  */
+/**
+ * Retire un message de l'affichage (repli quand le serveur n'est pas là).
+ * @param {number} idMessage Identifiant du message.
+ * @return {void}
+ */
+function supprimerMessageLocalement(idMessage) {
+  const conteneur = document.getElementById('msg-container-' + idMessage);
+  if (conteneur) conteneur.remove();
+}
+
+/**
+ * Met à jour le texte d'un message dans l'affichage, sans serveur.
+ * @param {number} idMessage Identifiant du message.
+ * @param {string} nouveauTexte Nouveau contenu.
+ * @return {void}
+ */
+function modifierMessageLocalement(idMessage, nouveauTexte) {
+  const paragraphe = document.getElementById('msg-text-' + idMessage);
+  if (paragraphe) paragraphe.textContent = nouveauTexte;
+
+  const conteneur = document.getElementById('msg-container-' + idMessage);
+  if (conteneur) conteneur.dataset.text = nouveauTexte;
+}
+
 function openMessageOptions(idMessage, isText, sentDateStr, currentText, isMe, senderName) {
   activeOptionsMessageId = idMessage;
   const modalOptions = document.getElementById('modal-message-options');
@@ -843,15 +868,13 @@ function openMessageOptions(idMessage, isText, sentDateStr, currentText, isMe, s
     modalOptions.style.display = 'none';
   };
 
-  if (!isMe || !socketConnected) {
+  if (!isMe) {
     btnEdit.style.display = 'none';
     btnDelete.style.display = 'none';
   } else {
     btnDelete.style.display = 'block';
     if (isText) {
-      const sentDate = new Date(sentDateStr);
-      const diffMin = (new Date() - sentDate) / 60000;
-      if (diffMin <= 10) {
+      {
         btnEdit.style.display = 'block';
         btnEdit.onclick = () => {
           modalOptions.style.display = 'none';
@@ -869,19 +892,23 @@ function openMessageOptions(idMessage, isText, sentDateStr, currentText, isMe, s
           input.dataset.replyPrefix = prefix;
           document.getElementById('modal-edit-message').style.display = 'flex';
         };
-      } else {
-        btnEdit.style.display = 'none';
       }
     } else {
       btnEdit.style.display = 'none';
     }
 
     btnDelete.onclick = () => {
-      socket.emit('delete_message', {
-        idMessage: idMessage,
-        pseudonyme: getCurrentPseudo(),
-        idGroupe: currentConversationId,
-      });
+      if (socketConnected && socket) {
+        socket.emit('delete_message', {
+          idMessage: idMessage,
+          pseudonyme: getCurrentPseudo(),
+          idGroupe: currentConversationId,
+        });
+      } else {
+        // Sans serveur temps réel, on retire au moins le message de l'écran.
+        supprimerMessageLocalement(idMessage);
+        showToast('Message supprimé de l\'affichage (serveur non connecté).', 'info');
+      }
       modalOptions.style.display = 'none';
     };
   }
@@ -1531,12 +1558,17 @@ export async function mount() {
     const prefix = input.dataset.replyPrefix || '';
 
     if (newText && activeOptionsMessageId) {
-      socket.emit('edit_message', {
-        idMessage: activeOptionsMessageId,
-        pseudonyme: getCurrentPseudo(),
-        nouveauContenu: prefix + newText,
-        idGroupe: currentConversationId,
-      });
+      if (socketConnected && socket) {
+        socket.emit('edit_message', {
+          idMessage: activeOptionsMessageId,
+          pseudonyme: getCurrentPseudo(),
+          nouveauContenu: prefix + newText,
+          idGroupe: currentConversationId,
+        });
+      } else {
+        modifierMessageLocalement(activeOptionsMessageId, newText);
+        showToast('Message modifié localement (serveur non connecté).', 'info');
+      }
       byId('modal-edit-message').style.display = 'none';
     }
   });
@@ -1796,6 +1828,28 @@ export async function mount() {
   // ---------- Zone de messages : réactions, réponses, options ----------
 
   byId('chat-messages').addEventListener('click', (e) => {
+    // Bouton « … » des messages envoyés : ouvre les options.
+    const moreBtn = e.target.closest('.msg-more');
+    if (moreBtn) {
+      e.stopPropagation();
+      const conteneur = moreBtn.closest('.message-container');
+      const contenu = conteneur?.dataset.text || '';
+      const estTexte = !(
+        contenu.startsWith('[IMAGE]:') ||
+        contenu.startsWith('[VIDEO]:') ||
+        contenu.startsWith('[AUDIO]:')
+      );
+      openMessageOptions(
+        parseInt(moreBtn.dataset.msg, 10),
+        estTexte,
+        conteneur?.dataset.date || '',
+        contenu,
+        true,
+        getCurrentPseudo(),
+      );
+      return;
+    }
+
     const actionSpan = e.target.closest('.message-actions span');
     if (actionSpan) {
       const msgId = parseInt(actionSpan.dataset.msg, 10);
