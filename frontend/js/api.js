@@ -1196,8 +1196,11 @@ export async function getUserProfile(username) {
   // --- API réelle (MariaDB) ---
   if (await isRealApiAvailable()) {
     try {
+      // Le jeton est nécessaire : sans lui, le serveur ne peut pas dire si
+      // l'utilisateur connecté suit déjà ce profil (champ isFollowing).
       const response = await apiFetch(
         `/users/${encodeURIComponent(username)}`,
+        {headers: authHeaders()},
       );
       if (response.ok) {
         const user = await response.json();
