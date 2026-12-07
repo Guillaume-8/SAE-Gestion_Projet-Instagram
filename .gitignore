@@ -13,3 +13,7 @@ certs/
 *.log
 .DS_Store
 *:Zone.Identifier
+backend-api/package-lock.json
+backend-messagerie/package-lock.json
+package-lock.json
+package.json

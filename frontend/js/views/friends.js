@@ -2,7 +2,9 @@
  * @fileoverview Vue de gestion des amis / abonnements avec une interface style Instagram.
  */
 
-import { getUsers, getFriendsList, getCurrentUser } from '../api.js';
+import {
+  getUsers, getFriendsList, getFriends, getCurrentUser, DEFAULT_AVATAR,
+} from '../api.js';
 
 const FRIENDS_REMOVED_KEY = 'instaclone_removed_friends';
 
@@ -195,6 +197,15 @@ export function render() {
         justify-content: center;
       }
 
+      .ig-avatar-img {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        object-fit: cover;
+        background-color: #1c1c1c;
+        flex-shrink: 0;
+      }
+
       .ig-avatar {
         width: 48px;
         height: 48px;
@@ -316,7 +327,7 @@ export function render() {
  * Génère le rendu HTML de la liste des amis au format Instagram.
  * @param {Array<string>} friends Liste des pseudonymes.
  */
-function renderFriendsList(friends) {
+function renderFriendsList(friends, following = new Set()) {
   const container = document.getElementById('friends-list-container');
   if (!container) return;
 
@@ -332,20 +343,15 @@ function renderFriendsList(friends) {
 
   container.innerHTML = friends
     .map((pseudo) => {
-      const initial = pseudo.charAt(0).toUpperCase();
-      const bgStyle = getAvatarGradient(pseudo);
+      const estSuivi = following.has(pseudo);
 
       return `
         <div class="ig-friend-item" data-pseudo="${pseudo}">
           <div class="ig-user-info" data-open-profile="${pseudo}" style="cursor: pointer;" title="Voir le profil">
-            <div class="ig-avatar-ring">
-              <div class="ig-avatar" style="background: ${bgStyle};">
-                ${initial}
-              </div>
-            </div>
+            <img class="ig-avatar-img" src="${DEFAULT_AVATAR}" alt="">
             <div class="ig-user-details">
               <span class="ig-username">${pseudo}</span>
-              <span class="ig-subtext">Abonné(e)</span>
+              ${estSuivi ? '<span class="ig-subtext">Abonné(e)</span>' : ''}
             </div>
           </div>
           <button class="ig-action-btn danger btn-remove-friend" data-pseudo="${pseudo}">
@@ -406,8 +412,19 @@ export async function mount() {
       (u) => u && u !== currentPseudo && !removedFriends.includes(u),
     );
 
+    // Abonnements réels : sert à n'afficher « Abonné(e) » que pour ceux qu'on suit.
+    let following = new Set();
+    try {
+      const mesAmis = await getFriends();
+      following = new Set(
+        (mesAmis || []).map((a) => (typeof a === 'string' ? a : a.username)),
+      );
+    } catch (erreur) {
+      console.warn('Abonnements indisponibles :', erreur);
+    }
+
     // Rendu initial
-    renderFriendsList(activeFriends);
+    renderFriendsList(activeFriends, following);
 
     // Barre de recherche fluide en temps réel
     if (searchInput) {
@@ -416,7 +433,7 @@ export async function mount() {
         const filtered = activeFriends.filter((pseudo) =>
           pseudo.toLowerCase().includes(query),
         );
-        renderFriendsList(filtered);
+        renderFriendsList(filtered, following);
       });
     }
 
@@ -447,6 +464,7 @@ export async function mount() {
               const currentQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
               renderFriendsList(
                 activeFriends.filter((p) => p.toLowerCase().includes(currentQuery)),
+                following,
               );
             }, 200);
           }
@@ -459,7 +477,7 @@ export async function mount() {
       tabAll.addEventListener('click', () => {
         tabAll.classList.add('active');
         tabSuggestions.classList.remove('active');
-        renderFriendsList(activeFriends);
+        renderFriendsList(activeFriends, following);
       });
 
       tabSuggestions.addEventListener('click', () => {
@@ -469,7 +487,7 @@ export async function mount() {
         const suggestions = ['insta_official', 'creators_hub', 'design_daily'].filter(
           (u) => !removedFriends.includes(u),
         );
-        renderFriendsList(suggestions);
+        renderFriendsList(suggestions, following);
       });
     }
   } catch (error) {

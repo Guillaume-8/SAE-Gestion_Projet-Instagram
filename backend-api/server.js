@@ -762,7 +762,77 @@ app.get('/api/users/:pseudonyme/friends', async (req, res) => {
 });
 
 /** GET /api/users/:pseudonyme — profil public + publications. */
-app.get('/api/users/:pseudonyme', async (req, res) => {
+/** POST /api/users/:pseudonyme/follow — s'abonner à un utilisateur. */
+app.post('/api/users/:pseudonyme/follow', authRequired, async (req, res) => {
+  try {
+    const pseudo = String(req.params.pseudonyme || '').trim();
+    const [rows] = await db.query(
+      'SELECT id_utilisateur FROM Utilisateur WHERE pseudonyme = ?',
+      [pseudo],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({error: 'Utilisateur introuvable'});
+      return;
+    }
+
+    const cible = rows[0].id_utilisateur;
+    if (cible === req.userId) {
+      res.status(400).json({error: 'Impossible de s\'abonner à soi-même'});
+      return;
+    }
+
+    // Pas de contrainte UNIQUE sur (demandeur, receveur) : on vérifie d'abord.
+    await db.query(
+      `INSERT INTO Ami (statut, date_creation, id_demandeur, id_receveur)
+       SELECT 'accepte', NOW(), ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM Ami WHERE id_demandeur = ? AND id_receveur = ?
+       )`,
+      [req.userId, cible, req.userId, cible],
+    );
+
+    const [[f]] = await db.query(
+      'SELECT COUNT(*) AS c FROM Ami WHERE id_receveur = ?',
+      [cible],
+    );
+    res.json({success: true, following: true, followersCount: f.c});
+  } catch (err) {
+    console.error('Erreur abonnement :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
+  }
+});
+
+/** DELETE /api/users/:pseudonyme/follow — se désabonner. */
+app.delete('/api/users/:pseudonyme/follow', authRequired, async (req, res) => {
+  try {
+    const pseudo = String(req.params.pseudonyme || '').trim();
+    const [rows] = await db.query(
+      'SELECT id_utilisateur FROM Utilisateur WHERE pseudonyme = ?',
+      [pseudo],
+    );
+    if (rows.length === 0) {
+      res.status(404).json({error: 'Utilisateur introuvable'});
+      return;
+    }
+
+    const cible = rows[0].id_utilisateur;
+    await db.query(
+      'DELETE FROM Ami WHERE id_demandeur = ? AND id_receveur = ?',
+      [req.userId, cible],
+    );
+
+    const [[f]] = await db.query(
+      'SELECT COUNT(*) AS c FROM Ami WHERE id_receveur = ?',
+      [cible],
+    );
+    res.json({success: true, following: false, followersCount: f.c});
+  } catch (err) {
+    console.error('Erreur désabonnement :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
+  }
+});
+
+app.get('/api/users/:pseudonyme', authOptional, async (req, res) => {
   try {
     const pseudo = String(req.params.pseudonyme || '').trim();
     const [rows] = await db.query(
@@ -809,6 +879,16 @@ app.get('/api/users/:pseudonyme', async (req, res) => {
       console.warn('Publications indisponibles :', postErr.message);
     }
 
+    // L'utilisateur connecté suit-il ce profil ?
+    let isFollowing = false;
+    if (req.userId && req.userId !== user.id_utilisateur) {
+      const [suivi] = await db.query(
+        'SELECT 1 FROM Ami WHERE id_demandeur = ? AND id_receveur = ? LIMIT 1',
+        [req.userId, user.id_utilisateur],
+      );
+      isFollowing = suivi.length > 0;
+    }
+
     // Le genre n'est exposé que si son propriétaire a choisi de l'afficher.
     const genderVisible = Boolean(user.afficher_genre) && Boolean(user.genre);
     res.json({
@@ -822,6 +902,7 @@ app.get('/api/users/:pseudonyme', async (req, res) => {
       followersCount: f.c,
       followingCount: g.c,
       friendsCount: await countFriends(user.id_utilisateur),
+      isFollowing,
       posts,
     });
   } catch (err) {

@@ -6,8 +6,9 @@
 
 import {
   getCurrentUser, getUserProfile, getSavedPosts, getTaggedPosts, getFriends,
-  DEFAULT_AVATAR,
+  followUser, unfollowUser, DEFAULT_AVATAR,
 } from '../api.js';
+import {showToast} from '../toast.js';
 import { showPostModal } from '../post-modal.js';
 import { buildFriendsListHtml } from '../friends-list.js';
 import { attachMediaFallback } from '../media-fallback.js';
@@ -91,6 +92,18 @@ function buildPostsGridHtml(posts, username) {
  * @param {boolean} isOwnProfile Indique s'il s'agit du profil de l'utilisateur connecté.
  * @return {string} HTML du profil.
  */
+/**
+ * Construit le bouton d'abonnement dans l'état courant.
+ * @param {Object} user Profil affiché (champ isFollowing).
+ * @return {string} HTML du bouton.
+ */
+function boutonAbonnement(user) {
+  const suivi = Boolean(user.isFollowing);
+  return `<button class="btn-follow${suivi ? ' active' : ''}" ` +
+    `data-following="${suivi ? '1' : '0'}">` +
+    `${suivi ? 'Abonné(e)' : "S'abonner"}</button>`;
+}
+
 function buildProfileHtml(user, isOwnProfile) {
   const genderLabel = user.showGender ? GENDER_LABELS[user.gender] : null;
   const {isPrivate} = getPrivacySettings();
@@ -108,11 +121,11 @@ function buildProfileHtml(user, isOwnProfile) {
               ${user.name ? `<h2 class="profile-name">${escapeHtml(user.name)}</h2>` : ''}
               <h2 class="profile-username">${escapeHtml(user.username)}</h2>
             </div>
-            <button class="btn-follow">S'abonner</button>
+            ${boutonAbonnement(user)}
           </div>
           <div class="profile-stats">
             <span><strong>${user.postsCount}</strong> publications</span>
-            <span><strong>${user.followersCount}</strong> abonnés</span>
+            <span><strong id="followers-count">${user.followersCount}</strong> abonnés</span>
             <span><strong>${user.followingCount}</strong> abonnements</span>
           </div>
           ${user.bio ? `<div class="profile-bio"><p>${escapeHtml(user.bio)}</p></div>` : ''}
@@ -142,7 +155,7 @@ function buildProfileHtml(user, isOwnProfile) {
           ${
             isOwnProfile
               ? '<button class="btn-edit-profile">Modifier le profil</button>'
-              : '<button class="btn-follow">S\'abonner</button>'
+              : boutonAbonnement(user)
           }
         </div>
         <div class="profile-stats">
@@ -166,7 +179,7 @@ function buildProfileHtml(user, isOwnProfile) {
         : ''
       }
       <button class="profile-tab" data-tab="tagged">
-        🏷 Identifié
+        @ Identifié
       </button>
     </div>
 
@@ -318,6 +331,39 @@ export async function mount() {
     if (editBtn) {
       editBtn.addEventListener('click', () => {
         window.location.hash = '#/edit-profile';
+      });
+    }
+
+    // Bouton "S'abonner" / "Abonné(e)"
+    const followBtn = container.querySelector('.btn-follow');
+    if (followBtn) {
+      followBtn.addEventListener('click', async () => {
+        const etaitSuivi = followBtn.dataset.following === '1';
+        followBtn.disabled = true;
+        try {
+          const resultat = etaitSuivi ?
+            await unfollowUser(user.username) :
+            await followUser(user.username);
+
+          const suivi = Boolean(resultat.following);
+          followBtn.dataset.following = suivi ? '1' : '0';
+          followBtn.classList.toggle('active', suivi);
+          followBtn.textContent = suivi ? 'Abonné(e)' : "S'abonner";
+
+          const compteur = document.getElementById('followers-count');
+          if (compteur && typeof resultat.followersCount === 'number') {
+            compteur.textContent = resultat.followersCount;
+          }
+
+          showToast(
+            suivi ? 'Abonnement enregistré' : 'Désabonnement effectué',
+            'success',
+          );
+        } catch (erreur) {
+          showToast(erreur.message || 'Action impossible pour le moment.', 'error');
+        } finally {
+          followBtn.disabled = false;
+        }
       });
     }
 

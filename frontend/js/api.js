@@ -1121,6 +1121,77 @@ export async function getFriends(username) {
  * @param {string} username Pseudonyme consulté.
  * @return {Promise<Object>} Profil au format front.
  */
+/**
+ * S'abonne à un utilisateur.
+ * @param {string} username Pseudonyme du compte à suivre.
+ * @return {Promise<{following: boolean, followersCount: number}>} Nouvel état.
+ */
+export async function followUser(username) {
+  if (authToken && (await isRealApiAvailable())) {
+    try {
+      const response = await apiFetch(
+        `/users/${encodeURIComponent(username)}/follow`,
+        {method: 'POST', headers: authHeaders()},
+      );
+      if (response.status === 401) {
+        setAuthToken(null);
+        throw new Error('Votre session a expiré. Reconnectez-vous.');
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Erreur ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      if (!(error instanceof ApiUnavailable)) throw error;
+      realApiAvailable = false;
+    }
+  }
+
+  // Repli mock : on garde l'état localement.
+  const abonnements = new Set(
+    JSON.parse(localStorage.getItem('instaclone_following') || '[]'),
+  );
+  abonnements.add(username);
+  localStorage.setItem('instaclone_following', JSON.stringify([...abonnements]));
+  return {success: true, following: true, followersCount: 0};
+}
+
+/**
+ * Se désabonne d'un utilisateur.
+ * @param {string} username Pseudonyme du compte à ne plus suivre.
+ * @return {Promise<{following: boolean, followersCount: number}>} Nouvel état.
+ */
+export async function unfollowUser(username) {
+  if (authToken && (await isRealApiAvailable())) {
+    try {
+      const response = await apiFetch(
+        `/users/${encodeURIComponent(username)}/follow`,
+        {method: 'DELETE', headers: authHeaders()},
+      );
+      if (response.status === 401) {
+        setAuthToken(null);
+        throw new Error('Votre session a expiré. Reconnectez-vous.');
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Erreur ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      if (!(error instanceof ApiUnavailable)) throw error;
+      realApiAvailable = false;
+    }
+  }
+
+  const abonnements = new Set(
+    JSON.parse(localStorage.getItem('instaclone_following') || '[]'),
+  );
+  abonnements.delete(username);
+  localStorage.setItem('instaclone_following', JSON.stringify([...abonnements]));
+  return {success: true, following: false, followersCount: 0};
+}
+
 export async function getUserProfile(username) {
   // --- API réelle (MariaDB) ---
   if (await isRealApiAvailable()) {
@@ -1135,6 +1206,7 @@ export async function getUserProfile(username) {
           avatar: user.avatar || DEFAULT_AVATAR,
           gender: user.gender || '',
           showGender: Boolean(user.showGender),
+          isFollowing: Boolean(user.isFollowing),
           posts: (user.posts || []).map((p) => ({...p})),
         };
       }
