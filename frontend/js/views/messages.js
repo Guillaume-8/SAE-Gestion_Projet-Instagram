@@ -6,7 +6,7 @@
  * Utilise Socket.io ; repli mock si le backend n'est pas disponible.
  */
 
-import { getConversations, getCurrentUser } from '../api.js';
+import { getConversations, getCurrentUser, getUsers } from '../api.js';
 import {showToast} from '../toast.js';
 import {addNotification} from '../notification.js';
 import {analyserImage} from '../moderation-adaptateur.js';
@@ -222,7 +222,7 @@ export function render() {
             <img src="" alt="" class="chat-header-avatar" id="chat-header-avatar">
             <div class="chat-header-info">
               <span class="chat-header-name" id="chat-header-name">Discussion</span>
-              <span class="chat-header-status" id="chat-header-status">En ligne</span>
+              <span class="chat-header-status" id="chat-header-status"></span>
             </div>
           </div>
 
@@ -544,7 +544,8 @@ async function openConversation(convId) {
   document.getElementById('chat-empty').style.display = 'none';
   document.getElementById('active-chat').style.display = 'flex';
   document.getElementById('chat-header-name').innerText = displayName;
-  document.getElementById('chat-header-status').innerText = 'En ligne';
+  document.getElementById('chat-header-status').innerText =
+    statutMembre(currentConvOtherUser || displayName);
   document.getElementById('chat-header-avatar').src = avatarUrl;
 
   activeTypers.clear();
@@ -802,7 +803,9 @@ function updateTypingStatus() {
       box.scrollTop = box.scrollHeight;
     }
   } else {
-    statusEl.innerText = 'En ligne';
+    statusEl.innerText = statutMembre(
+      currentConvOtherUser || document.getElementById('chat-header-name')?.innerText,
+    );
     if (typingBubble) {
       typingBubble.remove();
     }
@@ -1131,6 +1134,23 @@ async function chargerConversations() {
  * Récupère la liste des utilisateurs depuis l'API.
  */
 async function fetchDbUsers() {
+  // Priorité aux comptes de l'application (MariaDB) : ce sont eux que
+  // l'utilisateur connaît. La base de la messagerie ne sert que de repli,
+  // car elle contient aussi des comptes de test créés pendant le développement.
+  try {
+    const utilisateurs = await getUsers();
+    const liste = (utilisateurs || [])
+      .map((u) => (typeof u === 'string' ? u : u.username))
+      .filter(Boolean);
+
+    if (liste.length > 0) {
+      allDbUsers = liste;
+      return;
+    }
+  } catch (erreur) {
+    console.warn('Liste des comptes indisponible :', erreur.message);
+  }
+
   if (!socketConnected) return;
   try {
     const res = await fetch('/api/utilisateurs');
@@ -1138,6 +1158,20 @@ async function fetchDbUsers() {
   } catch (e) {
     console.error(e);
   }
+}
+
+/**
+ * Statut affiché pour un membre : en ligne s'il existe dans la liste des
+ * comptes, hors ligne sinon (aucune présence réelle n'est suivie).
+ * @param {string} pseudo Pseudonyme du membre.
+ * @return {string} Texte du statut.
+ */
+function statutMembre(pseudo) {
+  if (!pseudo) return '';
+  const existe = allDbUsers.some(
+    (u) => String(u).toLowerCase() === String(pseudo).toLowerCase(),
+  );
+  return existe ? 'En ligne' : 'Hors ligne';
 }
 
 /**
@@ -1220,6 +1254,11 @@ export async function mount() {
   // Le pseudo doit être connu avant de charger les conversations : c'est lui
   // qui détermine la liste renvoyée par l'API.
   await initialiserPseudoSession();
+
+  // Liste des comptes : sert au statut « En ligne / Hors ligne » et au
+  // menu de nouvelle discussion. Chargée dès l'ouverture, pas seulement
+  // à l'ouverture de la modale.
+  await fetchDbUsers();
 
   tryConnectSocket();
 
