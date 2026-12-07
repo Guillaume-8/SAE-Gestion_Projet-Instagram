@@ -261,8 +261,9 @@ export async function mount() {
   const container = document.getElementById('profile-page');
   if (!container) return;
 
+  const requestedUsername = getRequestedUsername();
+
   try {
-    const requestedUsername = getRequestedUsername();
     const currentUser = await getCurrentUser();
     const isOwnProfile =
       !requestedUsername || requestedUsername === currentUser.username;
@@ -368,7 +369,28 @@ export async function mount() {
     }
 
   } catch (error) {
-    container.innerHTML = `<p class="error-message">Erreur lors du chargement du profil.</p>`;
     console.error('Erreur profil :', error);
+
+    const introuvable = /introuvable|not found/i.test(error?.message || '');
+    if (introuvable) {
+      container.innerHTML = `
+        <div class="profile-error-card">
+          <div class="profile-error-icon">🔍</div>
+          <h2>Compte introuvable</h2>
+          <p>Le profil « ${escapeHtml(requestedUsername || '')} » n'existe pas
+             ou a été supprimé.</p>
+          <a class="btn-follow" href="#/feed">Retour au fil</a>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="profile-error-card">
+        <div class="profile-error-icon">⚠️</div>
+        <h2>Chargement impossible</h2>
+        <p>Le profil n'a pas pu être chargé. Vérifiez que l'API est démarrée,
+           puis réessayez.</p>
+        <a class="btn-follow" href="#/feed">Retour au fil</a>
+      </div>`;
   }
 }

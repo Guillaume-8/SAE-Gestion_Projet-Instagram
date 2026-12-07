@@ -483,10 +483,16 @@ export async function mount() {
       tabSuggestions.addEventListener('click', () => {
         tabSuggestions.classList.add('active');
         tabAll.classList.remove('active');
-        // Mode suggestion basique
-        const suggestions = ['insta_official', 'creators_hub', 'design_daily'].filter(
-          (u) => !removedFriends.includes(u),
-        );
+        // Suggestions : comptes réels que l'on ne suit pas encore.
+        const suggestions = allUsers
+          .filter(
+            (u) =>
+              u &&
+              u !== currentPseudo &&
+              !following.has(u) &&
+              !removedFriends.includes(u),
+          )
+          .slice(0, 10);
         renderFriendsList(suggestions, following);
       });
     }
