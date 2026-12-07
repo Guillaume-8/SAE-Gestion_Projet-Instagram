@@ -77,6 +77,7 @@ function setAuthToken(token) {
  */
 export function logoutUser() {
   setAuthToken(null);
+  localStorage.removeItem('instaclone_user');
   realApiAvailable = null;
 }
 
@@ -565,6 +566,7 @@ export async function loginUser(username, password) {
       const data = await response.json();
       setAuthToken(data.token);
       currentUser = normalizeRealUser(data.user);
+      localStorage.setItem('instaclone_user', currentUser.username);
       return {success: true, user: structuredClone(currentUser)};
     } catch (error) {
       if (!(error instanceof ApiUnavailable)) throw error;
@@ -627,6 +629,7 @@ export async function registerUser(username, name, password, email) {
       const data = await response.json();
       setAuthToken(data.token);
       currentUser = normalizeRealUser(data.user);
+      localStorage.setItem('instaclone_user', currentUser.username);
       return {success: true, user: structuredClone(currentUser)};
     } catch (error) {
       if (!(error instanceof ApiUnavailable)) throw error;
@@ -668,6 +671,7 @@ export async function getCurrentUser() {
       } else if (response.ok) {
         const user = await response.json();
         currentUser = normalizeRealUser(user);
+        localStorage.setItem('instaclone_user', currentUser.username);
         return structuredClone(currentUser);
       }
     } catch (error) {

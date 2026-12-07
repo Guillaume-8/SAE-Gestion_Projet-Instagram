@@ -6,7 +6,7 @@
  * Utilise Socket.io ; repli mock si le backend n'est pas disponible.
  */
 
-import { getConversations } from '../api.js';
+import { getConversations, getCurrentUser } from '../api.js';
 import {showToast} from '../toast.js';
 import {addNotification} from '../notification.js';
 import {analyserImage} from '../moderation-adaptateur.js';
@@ -79,6 +79,34 @@ function tryConnectSocket() {
   }
   socketConnected = false;
   return false;
+}
+
+/**
+ * Remplit le champ « Ton pseudonyme » avec le compte réellement connecté.
+ *
+ * L'ordre de priorité est : compte de la session (API), puis valeur
+ * mémorisée localement, puis ce qui est déjà saisi. Le champ reste
+ * modifiable, ce qui permet de tester plusieurs comptes dans deux fenêtres.
+ *
+ * @return {Promise<void>}
+ */
+async function initialiserPseudoSession() {
+  const champ = document.getElementById('currentUserInput');
+  if (!champ) return;
+
+  try {
+    const moi = await getCurrentUser();
+    if (moi && moi.username) {
+      champ.value = moi.username;
+      localStorage.setItem('instaclone_user', moi.username);
+      return;
+    }
+  } catch (erreur) {
+    console.warn('Pseudo de session indisponible :', erreur.message);
+  }
+
+  const memorise = localStorage.getItem('instaclone_user');
+  if (memorise) champ.value = memorise;
 }
 
 /**
@@ -174,7 +202,7 @@ export function render() {
 
         <div class="user-profile-box">
           <label>Ton pseudonyme</label>
-          <input type="text" id="currentUserInput" value="${escapeHtml(localStorage.getItem('instaclone_user') || 'eren_rt')}">
+          <input type="text" id="currentUserInput" value="${escapeHtml(localStorage.getItem('instaclone_user') || '')}" placeholder="Ton pseudonyme">
         </div>
 
         <div class="conversations-list" id="conversations-list">
@@ -1189,6 +1217,10 @@ function openLightbox(src) {
  * Monte la vue : installe tous les event listeners.
  */
 export async function mount() {
+  // Le pseudo doit être connu avant de charger les conversations : c'est lui
+  // qui détermine la liste renvoyée par l'API.
+  await initialiserPseudoSession();
+
   tryConnectSocket();
 
   // Bannière d'avertissement si le serveur de messagerie est éteint
