@@ -259,13 +259,9 @@ La liste d'amis et les suggestions s'affichent, le compteur « amis » est calcu
 
 ![Profil avec le compteur d'amis](./images/amis_compteur.png)
 
-## Messagerie temps réel (T9)
+## Messagerie : réactions, modification et groupes (T9)
 
-Avec deux fenêtres (deux comptes différents), les messages texte arrivent en temps réel, l'image envoyée via le bouton « + » affiche une barre de progression puis s'affiche chez le destinataire (servie par /uploads). Les réactions, la modification et la suppression d'un message fonctionnent, et le panneau de détails permet de renommer une conversation de groupe. L'enregistrement vocal nécessite HTTPS. Fonctionnel.
-
-![Deux fenêtres : message reçu en temps réel](./images/messagerie_temps_reel.png)
-
-![Upload d'image avec barre de progression](./images/messagerie_upload_progression.png)
+Le temps réel et l'envoi de fichiers sont présentés dans la section Tests fonctionnels de la messagerie. Ici : les réactions, la modification et la suppression d'un de ses messages fonctionnent, et le panneau de détails permet de renommer une conversation de groupe. L'enregistrement vocal nécessite HTTPS. Fonctionnel.
 
 ![Réactions et message modifié](./images/messagerie_reactions_modification.png)
 
