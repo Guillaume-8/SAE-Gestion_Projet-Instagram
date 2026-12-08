@@ -190,3 +190,122 @@ Dès qu'un genre est choisi (ici « Homme »), la case devient cochable. On la c
 Le genre « Homme » s'affiche sous le nom d'utilisateur. Si la case n'est pas cochée, ou si le genre n'est pas précisé, rien n'est affiché. Fonctionnel.
 
 ![Genre affiché sur le profil](./images/genre_resultat.png)
+
+Tests sur le front-end (campagnes du rapport de tests LifeInvader) :
+
+# Tests fonctionnels du front-end — campagnes T1 à T11
+
+Cette page présente les campagnes de tests réalisées sur la partie front-end, du premier écran statique jusqu'aux fonctionnalités actuelles (publications, filtres, profil, amis, messagerie temps réel, modération). Les tests ont été menés sous WSL (Ubuntu), avec Apache en frontal (port 443), l'API publications (Node, port 3001), la messagerie (Node, port 3000) et MariaDB.
+
+## Démarrage des services (T1)
+
+Les quatre services démarrent et se parlent : MariaDB, l'API publications (3001), la messagerie (3000) et Apache. La page de connexion s'affiche sans erreur 502 dans les journaux Apache. Fonctionnel.
+
+![Terminaux : MariaDB, API 3001 et messagerie 3000 démarrés](./images/services_terminaux.png)
+
+## Inscription et connexion (T2)
+
+Inscription avec les quatre champs (nom complet, nom d'utilisateur, email, mot de passe de 6 caractères minimum), puis redirection vers le fil. La connexion fonctionne par pseudo ou par email, et un mot de passe erroné affiche le message « Identifiants incorrects ». Fonctionnel.
+
+![Formulaire d'inscription](./images/inscription_formulaire.png)
+
+![Profil créé après inscription](./images/inscription_profil_cree.png)
+
+![Message « Identifiants incorrects »](./images/connexion_identifiants_incorrects.png)
+
+## Fil d'actualité et affichage des médias (T3)
+
+Les six publications de démonstration affichent leur image (servie par `/api/users/media/<uuid>.<ext>`), et la grille « Publications » du profil ne contient aucune icône cassée. Les compteurs de likes sont visibles. Fonctionnel.
+
+![Fil avec les publications et leurs images](./images/fil_publications_images.png)
+
+![Profil : section Publications sans image manquante](./images/profil_publications_grille.png)
+
+## Publication d'une photo avec filtre (T4)
+
+Après le glisser-déposer d'une photo, l'aperçu et la bande de 8 vignettes (Original + 7 filtres) s'affichent. Le filtre choisi est appliqué définitivement (image redimensionnée à 1080 px), le hashtag de la légende est détecté et la visibilité choisie est enregistrée. Fonctionnel.
+
+![Aperçu et vignettes de filtres](./images/publication_filtres_apercu.png)
+
+![Publication visible dans le fil avec le filtre appliqué](./images/publication_filtre_fil.png)
+
+## Publication d'une vidéo (T5)
+
+Pour un fichier MP4 ou WebM, la bande de filtres est masquée et l'aperçu devient un lecteur. La vidéo est envoyée sans réencodage et se lit depuis le fil avec les contrôles natifs. Fonctionnel.
+
+![Publication d'une vidéo, pas de bande de filtres](./images/publication_video.png)
+
+## Interactions sur une publication (T6)
+
+Like et dislike sont exclusifs, le commentaire s'affiche, la republication est unique (le bouton disparaît ensuite) et le signalement est enregistré avec le statut « En attente ». Fonctionnel (limite : le like d'un commentaire n'est pas persisté, voir la synthèse plus bas).
+
+![Boutons like / dislike et compteurs](./images/interaction_like_dislike.png)
+
+![Menu de motifs de signalement](./images/signalement_motifs.png)
+
+## Édition du profil (T7)
+
+Les champs sont préremplis, la photo de profil propose les vignettes de filtres pour l'avatar (512 px enregistré avec le filtre). Un pseudo déjà utilisé renvoie 409 et un pseudo de plus de 50 caractères renvoie 400, avec des messages d'erreur explicites. Fonctionnel.
+
+![Formulaire d'édition avec filtres d'avatar](./images/edition_profil_filtres_avatar.png)
+
+![Profil après enregistrement : avatar filtré et genre](./images/edition_profil_resultat.png)
+
+## Gestion des amis (T8)
+
+La liste d'amis et les suggestions s'affichent, le compteur « amis » est calculé sur la table Ami (statut « accepte », dans les deux sens). Une demande en attente (JojoSteelBall) n'est pas comptée. Fonctionnel.
+
+![Amis et suggestions](./images/amis_suggestions.png)
+
+![Profil avec le compteur d'amis](./images/amis_compteur.png)
+
+## Messagerie temps réel (T9)
+
+Avec deux fenêtres (deux comptes différents), les messages texte arrivent en temps réel, l'image envoyée via le bouton « + » affiche une barre de progression puis s'affiche chez le destinataire (servie par /uploads). Les réactions, la modification et la suppression d'un message fonctionnent, et le panneau de détails permet de renommer une conversation de groupe. L'enregistrement vocal nécessite HTTPS. Fonctionnel.
+
+![Deux fenêtres : message reçu en temps réel](./images/messagerie_temps_reel.png)
+
+![Upload d'image avec barre de progression](./images/messagerie_upload_progression.png)
+
+![Réactions et message modifié](./images/messagerie_reactions_modification.png)
+
+![Panneau de détails et renommage du groupe](./images/messagerie_details_groupe.png)
+
+## Modération des images (T10)
+
+Sur « Publier », la ligne de statut sous la zone d'upload indique « Image analysée », ou un avertissement si un contenu est repéré. Sans le modèle (`frontend/models/nudenet-320n.onnx`), le statut affiche « Vérification automatique indisponible » et l'envoi reste possible : l'analyse ne bloque jamais l'envoi. Un contenu repéré déclenche un signalement automatique (publication) ou une pixellisation (avatar, messagerie). Fonctionnel.
+
+![Ligne de statut sous la zone d'upload](./images/moderation_statut_upload.png)
+
+## Sécurité des uploads (T11)
+
+Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'extension `.php` est refusé (400/500) : aucun exécutable n'est déposé dans les dossiers uploads. Fonctionnel.
+
+![Fichiers nommés en UUID dans uploads/](./images/uploads_uuid.png)
+
+![Réponse d'erreur pour un fichier .php](./images/uploads_refus_php.png)
+
+## Synthèse des résultats
+
+| Campagne | Statut | Remarque |
+| --- | --- | --- |
+| T1 — Démarrage | OK | Quatre services, aucun 502 |
+| T2 — Inscription / connexion | OK | Pseudo ou email acceptés |
+| T3 — Fil et médias | OK | Six images servies par l'API |
+| T4 — Publication photo | OK | Filtre appliqué avant envoi |
+| T5 — Publication vidéo | OK | Pas de filtres sur vidéo |
+| T6 — Interactions | LIMITE | Like de commentaire non persisté |
+| T7 — Édition du profil | OK | Validations serveur actives |
+| T8 — Amis | OK | Calcul sur la table Ami |
+| T9 — Messagerie | OK | Temps réel + médias |
+| T10 — Modération | OK | `frontend/models/nudenet-320n.onnx` |
+| T11 — Uploads | OK | UUID + refus .php |
+
+## Anomalies connues et limites
+
+| Élément | Description | Impact |
+| --- | --- | --- |
+| Like de commentaire | Mise à jour locale uniquement | Compteur non conservé |
+| Partage | Route API présente, pas de bouton | Copie manuelle de l'URL |
+| Taille d'upload | Interface 50 Mo, serveur 20 Mo | Échec entre 20 et 50 Mo |
+| Signalement automatique | Publication signalée mais non masquée | Pas de file de modération côté API |
