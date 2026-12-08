@@ -1681,7 +1681,7 @@ body {
 }
 
 .message-bubble {
-  max-width: 65%;
+  max-width: 100%;
   padding: 10px 16px;
   border-radius: 20px;
   background: var(--card-bg);
@@ -2281,6 +2281,75 @@ video.modal-media {
 
 .message-container.other .message-bubble { border-bottom-left-radius: 4px; }
 .message-container.mine .message-bubble { border-bottom-right-radius: 4px; }
+
+/* Médias dans la bulle : toujours contenus dans sa largeur. */
+.message-bubble img.msg-image {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.message-bubble video.msg-video {
+  display: block;
+  width: 100%;
+  min-height: 190px;
+  max-height: 380px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #000;
+  margin-bottom: 6px;
+}
+
+.message-bubble audio.msg-audio {
+  display: block;
+  width: 100%;
+  min-width: 240px;
+  max-width: 320px;
+  height: 40px;
+  margin-bottom: 6px;
+}
+
+.msg-video-wrapper {
+  position: relative;
+  display: inline-block;
+  width: 320px;
+  max-width: 100%;
+  margin-bottom: 6px;
+}
+
+.msg-video-wrapper video.msg-video {
+  margin-bottom: 0;
+}
+
+.msg-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 4px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.msg-video-play:hover {
+  background: rgba(0, 0, 0, 0.75);
+  transform: translate(-50%, -50%) scale(1.05);
+}
 
 .message-reactions {
   display: flex;

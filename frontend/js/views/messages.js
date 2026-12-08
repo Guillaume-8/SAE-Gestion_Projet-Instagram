@@ -659,11 +659,14 @@ function appendMessage(idMessage, sender, text, dateString, reactions = [], isEd
   }
 
   const contentHtml = parsedText.startsWith('[IMAGE]:')
-    ? '<img src="' + parsedText.substring(8) + '" class="msg-image" data-src="' + parsedText.substring(8) + '" style="max-width:100%; max-height:250px; border-radius:8px; margin-bottom:5px; cursor:pointer;" title="Cliquez pour agrandir">'
+    ? '<img src="' + parsedText.substring(8) + '" class="msg-image" data-src="' + parsedText.substring(8) + '" title="Cliquez pour agrandir">'
     : (parsedText.startsWith('[VIDEO]:')
-      ? '<video controls src="' + parsedText.substring(8) + '" style="max-width:100%; max-height:250px; border-radius:8px; margin-bottom:5px;"></video>'
+      ? '<div class="msg-video-wrapper">' +
+        '<video class="msg-video" src="' + parsedText.substring(8) + '" preload="metadata" playsinline></video>' +
+        '<button type="button" class="msg-video-play" aria-label="Lire la vidéo">▶</button>' +
+        '</div>'
       : (parsedText.startsWith('[AUDIO]:')
-        ? '<audio controls src="' + parsedText.substring(8) + '" style="height:35px; max-width:200px; outline:none; margin-bottom:5px; border-radius:20px;"></audio>'
+        ? '<audio class="msg-audio" controls src="' + parsedText.substring(8) + '"></audio>'
         : '<p id="msg-text-' + idMessage + '">' + escapeHtml(parsedText) + '</p>'));
 
   const actionsHtml = isMe ? '' :
@@ -689,6 +692,23 @@ function appendMessage(idMessage, sender, text, dateString, reactions = [], isEd
     '</span>' +
     '</div>' +
     '<div class="message-reactions" id="reactions-' + idMessage + '">' + reactionsHtml + '</div>';
+
+  // Lecture de la vidéo : bouton central, masqué pendant la lecture.
+  const boutonLecture = div.querySelector('.msg-video-play');
+  const video = div.querySelector('.msg-video');
+  if (boutonLecture && video) {
+    boutonLecture.addEventListener('click', (e) => {
+      e.stopPropagation();
+      video.play();
+      boutonLecture.style.display = 'none';
+    });
+    video.addEventListener('pause', () => {
+      boutonLecture.style.display = 'flex';
+    });
+    video.addEventListener('ended', () => {
+      boutonLecture.style.display = 'flex';
+    });
+  }
 
   div.dataset.text = text || '';
   div.dataset.date = dateString || '';
@@ -1135,7 +1155,8 @@ function updateSendButtonState() {
     btn.style.cursor = 'default';
     btn.disabled = true;
   } else {
-    btn.style.color = 'var(--accent-color)';
+    // On retire la couleur en ligne : le texte reprend le blanc de la CSS.
+    btn.style.color = '';
     btn.style.cursor = 'pointer';
     btn.disabled = false;
   }
