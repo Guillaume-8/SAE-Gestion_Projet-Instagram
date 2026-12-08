@@ -3,7 +3,7 @@
  * signalement de problème et navigation.
  */
 
-import { logoutUser } from './api.js';
+import { logoutUser, getCurrentUser } from './api.js';
 import { initNotifications } from './notification.js';
 
 // ============================================================
@@ -52,6 +52,26 @@ function updateThemeLabel() {
 // ============================================================
 
 /**
+ * Affiche le lien Administration si le compte connecté a le rôle adéquat.
+ *
+ * Appelée à chaque ouverture du menu : le rôle n'est connu qu'après la
+ * connexion, alors que le menu est construit au chargement de la page.
+ * @return {Promise<void>}
+ */
+async function actualiserLienAdmin() {
+  const entree = document.getElementById('menu-admin-item');
+  if (!entree) return;
+
+  try {
+    const utilisateur = await getCurrentUser();
+    const role = utilisateur?.role || 'user';
+    entree.hidden = !(role === 'admin' || role === 'moderateur');
+  } catch (erreur) {
+    entree.hidden = true;
+  }
+}
+
+/**
  * Bascule l'affichage du menu dropdown.
  */
 function toggleMenu() {
@@ -71,6 +91,7 @@ function toggleMenu() {
     dropdown.classList.add('menu-open');
     if (btn) btn.classList.add('hamburger-active');
     updateThemeLabel();
+    actualiserLienAdmin();
   }
 }
 
@@ -112,6 +133,10 @@ function buildMenu() {
       <span class="menu-icon">⚙️</span>
       <span>Paramètres</span>
     </button>
+    <button class="menu-item" data-menu-action="admin" id="menu-admin-item" hidden>
+      <span class="menu-icon">🛡️</span>
+      <span>Administration</span>
+    </button>
     <div class="menu-separator"></div>
     <button class="menu-item menu-item-danger" data-menu-action="logout">
       <span class="menu-icon">🚪</span>
@@ -142,12 +167,16 @@ function buildMenu() {
       case 'settings':
         window.location.hash = '#/settings';
         break;
+      case 'admin':
+        window.location.href = '/admin.html';
+        break;
       case 'logout':
         logoutUser();
         window.location.hash = '#/login';
         break;
     }
   });
+
 
   // Fermer le menu si on clique en dehors
   document.addEventListener('click', (e) => {

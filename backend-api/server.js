@@ -39,12 +39,16 @@ import fs from 'fs';
 import {fileURLToPath} from 'url';
 import config from './config.js';
 import db from './db.js';
+import adminRoutes from './admin-routes.js';
 import {extensionSure, nomFichierUnique} from './upload-utils.js';
 import {hashPassword, verifyPassword, signToken, verifyToken} from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json({limit: '20mb'})); // photo_profil peut être un data URL
+
+// Interface d'administration / modération (rôle vérifié par jeton).
+app.use('/api/admin', adminRoutes);
 
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
@@ -141,6 +145,7 @@ function userToFront(row, extras = {}) {
     bio: row.bio || '',
     gender: row.genre || '',
     showGender: Boolean(row.afficher_genre),
+    role: row.role || 'user',
     ...extras,
   };
 }
