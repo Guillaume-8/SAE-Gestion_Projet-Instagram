@@ -309,3 +309,21 @@ Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'
 | Partage | Route API présente, pas de bouton | Copie manuelle de l'URL |
 | Taille d'upload | Interface 50 Mo, serveur 20 Mo | Échec entre 20 et 50 Mo |
 | Signalement automatique | Publication signalée mais non masquée | Pas de file de modération côté API |
+
+Tests sur la base de données :
+
+# Tests fonctionnels de la base de données
+
+Cette page présente des captures d'écran démontrant que la base de données est bien construite et créée : le schéma conceptuel (MCD) d'une part, et la liste des tables réellement créées dans MariaDB d'autre part.
+
+## Schéma conceptuel (MCD)
+
+Le schéma graphique présente l'ensemble des entités (Utilisateur, Publication, Commentaire, Message, Groupe, Ami, Signalement, Bannissement, Hashtag…) et leurs relations (Publier, Commenter, Like Publication, Republier, Recevoir Msg, Appartient Groupe, etc.), avec leurs cardinalités et leurs attributs. Fonctionnel.
+
+![Schéma graphique de la base de données](./images/db_schema_mcd.png)
+
+## Tables créées dans la base
+
+La liste des tables confirme que tout le schéma a été créé dans MariaDB : chaque table (`Utilisateur`, `Publication`, `Commentaire`, `Like_Publication`, `Recevoir_Msg`, `Appartient_Groupe`, `Bannissement`, `Hashtag`, `Tag_Publication`…) existe avec son instruction `CREATE TABLE`, ses clés primaires et ses clés étrangères (références `Utilisateur(id_utilisateur)` et `Publication(id_publication)`). Fonctionnel.
+
+![Liste des tables créées](./images/db_liste_tables.png)
