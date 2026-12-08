@@ -1704,6 +1704,8 @@ body {
 .message-time {
   font-size: 0.7rem;
   opacity: 0.6;
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 
 .chat-input-form {
@@ -2283,8 +2285,8 @@ video.modal-media {
 .message-reactions {
   display: flex;
   gap: 4px;
-  margin-top: -8px;
-  margin-left: 10px;
+  margin-top: -12px;
+  margin-left: 14px;
   z-index: 2;
   flex-wrap: wrap;
 }
@@ -2298,10 +2300,12 @@ video.modal-media {
 .reaction-badge {
   background: var(--card-bg);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 2px 6px;
-  font-size: 11px;
+  border-radius: 16px;
+  padding: 4px 9px;
+  font-size: 16px;
+  line-height: 1.1;
   cursor: default;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .message-actions {
@@ -3673,7 +3677,8 @@ input:disabled + .slider {
 .group-member-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-member-item img { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; }
 .group-name-input-container { display: flex; gap: 8px; }
-.group-name-input-container input { flex: 1; background: var(--bg-color); border: 1px solid var(--border-color); color: white; padding: 8px 12px; border-radius: 8px; font-size: 14px; outline: none; }
+.group-name-input-container input { flex: 1; background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 12px; border-radius: 8px; font-size: 14px; outline: none; }
+.group-name-input-container input::placeholder { color: var(--text-secondary); opacity: 1; }
 .group-name-input-container button { background: var(--accent-color); color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; display: flex; justify-content: center; align-items: center; }
 .group-name-input-container button:hover { opacity: 0.9; }
 .group-photo-edit-container { position: relative; width: 80px; height: 80px; margin: 0 auto 20px auto; cursor: pointer; border-radius: 50%; overflow: hidden; }

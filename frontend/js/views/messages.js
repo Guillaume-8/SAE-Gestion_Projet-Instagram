@@ -949,8 +949,14 @@ async function openGroupDetails() {
       document.getElementById('group-name-input').value = details.nom_groupe;
     }
 
-    document.getElementById('group-members-count').innerText = 'Membres (' + details.membres.length + ')';
-    document.getElementById('group-members-list').innerHTML = details.membres.map((m) =>
+    // Certaines lignes de la base n'ont pas de pseudonyme : on ne les affiche pas.
+    const membresAffiches = (details.membres || []).filter(
+      (m) => m && String(m).trim() !== '',
+    );
+
+    document.getElementById('group-members-count').innerText =
+      'Membres (' + membresAffiches.length + ')';
+    document.getElementById('group-members-list').innerHTML = membresAffiches.map((m) =>
       '<div class=\"group-member-item\" data-user=\"' + escapeHtml(m) + '\" title=\"Voir le profil\">' +
       '<img src="https://ui-avatars.com/api/?name=' + encodeURIComponent(m) + '&background=random" alt="">' +
       '<span>' + escapeHtml(m) + '</span></div>',
