@@ -327,3 +327,9 @@ Le schéma graphique présente l'ensemble des entités (Utilisateur, Publication
 La liste des tables confirme que tout le schéma a été créé dans MariaDB : chaque table (`Utilisateur`, `Publication`, `Commentaire`, `Like_Publication`, `Recevoir_Msg`, `Appartient_Groupe`, `Bannissement`, `Hashtag`, `Tag_Publication`…) existe avec son instruction `CREATE TABLE`, ses clés primaires et ses clés étrangères (références `Utilisateur(id_utilisateur)` et `Publication(id_publication)`). Fonctionnel.
 
 ![Liste des tables créées](./images/db_liste_tables.png)
+
+## Vérification dans MariaDB (`SHOW TABLES`)
+
+Capture du terminal MariaDB, connecté à la base `PhotoVideo` : la commande `SHOW TABLES;` confirme la présence des 18 tables du schéma (Ami, Appartient_Groupe, Bannissement, Commentaire, Groupe, Hashtag, Like_Publication, Message, Notification, Publication, Signalement, Utilisateur…). Fonctionnel.
+
+![Capture d'écran de MariaDB : SHOW TABLES](./images/db_show_tables.png)
