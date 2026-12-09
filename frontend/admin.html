@@ -201,7 +201,7 @@
         return '/api/users/media/' + encodeURIComponent(nomFichier);
     }
     
-    function changeRole() { 
+    function changeRole() {
         const role = getCurrentRole();
         document.getElementById('role-indicator').innerText = (role === 'admin') ? 'Mode Administrateur' : 'Mode Modérateur';
         document.getElementById('role-indicator').style.color = (role === 'admin') ? '#ed4956' : '#0095f6';
@@ -239,8 +239,10 @@
             const data = await reponse.json();
             const select = document.getElementById('role-simulator');
             if (select) {
+                // On affiche le rôle réel, mais le menu reste ouvert : il permet
+                // de prévisualiser l'affichage modérateur. Aucun droit n'est
+                // accordé par ce choix, le serveur vérifie le jeton.
                 select.value = data.role === 'admin' ? 'admin' : 'moderateur';
-                select.disabled = true;
             }
             changeRole();
         } catch (erreur) {

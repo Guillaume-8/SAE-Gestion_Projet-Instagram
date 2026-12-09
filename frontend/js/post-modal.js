@@ -102,11 +102,7 @@ function renderModal(post) {
                 <div class="modal-comment" data-comment-id="${comment.id}">
                   <span class="comment-author">${escapeHtml(comment.author)}</span>
                   <span class="comment-text">${escapeHtml(comment.text)}</span>
-                  <div class="comment-actions">
-                    <button class="btn-comment-like" data-comment-id="${comment.id}" title="J'aime">👍</button>
-                    <button class="btn-comment-dislike" data-comment-id="${comment.id}" title="Je n'aime pas">👎</button>
-                    <button class="btn-comment-report" data-comment-id="${comment.id}" title="Signaler">🚩</button>
-                  </div>
+                  ${commentActionsHtml(comment)}
                 </div>
               `).join('')}
             </div>
@@ -185,11 +181,7 @@ function renderModal(post) {
           <div class="modal-comment" data-comment-id="${comment.id}">
             <span class="comment-author">${escapeHtml(comment.author)}</span>
             <span class="comment-text">${escapeHtml(comment.text)}</span>
-            <div class="comment-actions">
-              <button class="btn-comment-like" data-comment-id="${comment.id}" title="J'aime">👍</button>
-              <button class="btn-comment-dislike" data-comment-id="${comment.id}" title="Je n'aime pas">👎</button>
-              <button class="btn-comment-report" data-comment-id="${comment.id}" title="Signaler">🚩</button>
-            </div>
+            ${commentActionsHtml(comment)}
           </div>
         `).join('');
       }
@@ -312,30 +304,41 @@ function renderModal(post) {
       const commentId = parseInt(commentLikeBtn.dataset.commentId, 10);
       const comment = post.comments.find(c => c.id === commentId);
       if (comment) {
-        comment.liked = !comment.liked;
-        if (comment.liked) {
-          comment.likesCount = (comment.likesCount || 0) + 1;
-          commentLikeBtn.style.opacity = '1';
+        const aime = !comment.liked;
+        comment.liked = aime;
+        comment.likesCount = Math.max(0, (comment.likesCount || 0) + (aime ? 1 : -1));
+
+        // Les deux réactions sont exclusives.
+        if (aime && comment.disliked) {
+          comment.disliked = false;
+          comment.dislikesCount = Math.max(0, (comment.dislikesCount || 0) - 1);
+        }
+
+        rafraichirActionsCommentaire(comment);
+
+        if (aime) {
           addNotification('like', `Vous avez aimé le commentaire de ${comment.author}`, {postId: post.id});
-        } else {
-          comment.likesCount = Math.max(0, (comment.likesCount || 1) - 1);
-          commentLikeBtn.style.opacity = '0.6';
         }
       }
     }
-    
+
     if (commentDislikeBtn) {
       const commentId = parseInt(commentDislikeBtn.dataset.commentId, 10);
       const comment = post.comments.find(c => c.id === commentId);
       if (comment) {
-        comment.disliked = !comment.disliked;
-        if (comment.disliked) {
-          comment.dislikesCount = (comment.dislikesCount || 0) + 1;
-          commentDislikeBtn.style.opacity = '1';
+        const deteste = !comment.disliked;
+        comment.disliked = deteste;
+        comment.dislikesCount = Math.max(0, (comment.dislikesCount || 0) + (deteste ? 1 : -1));
+
+        if (deteste && comment.liked) {
+          comment.liked = false;
+          comment.likesCount = Math.max(0, (comment.likesCount || 0) - 1);
+        }
+
+        rafraichirActionsCommentaire(comment);
+
+        if (deteste) {
           addNotification('dislike', `Vous n'avez pas aimé le commentaire de ${comment.author}`, {postId: post.id});
-        } else {
-          comment.dislikesCount = Math.max(0, (comment.dislikesCount || 1) - 1);
-          commentDislikeBtn.style.opacity = '0.6';
         }
       }
     }
@@ -347,6 +350,51 @@ function renderModal(post) {
       showToast('Commentaire signalé.', 'success');
     }
   });
+}
+
+/**
+ * Construit les actions d'un commentaire : j'aime, je n'aime pas, signaler.
+ *
+ * Les compteurs et l'état actif sont rendus dès le chargement, pour que la
+ * réaction soit visible immédiatement après un clic.
+ *
+ * @param {Object} comment Commentaire (id, auteur, texte, compteurs).
+ * @return {string} HTML des actions.
+ */
+function commentActionsHtml(comment) {
+  const aime = Boolean(comment.liked);
+  const deteste = Boolean(comment.disliked);
+  const nbAime = Number(comment.likesCount || 0);
+  const nbDeteste = Number(comment.dislikesCount || 0);
+
+  return `
+    <div class="comment-actions">
+      <button class="btn-comment-like${aime ? ' active' : ''}"
+              data-comment-id="${comment.id}" title="J'aime">👍
+        <span class="comment-count">${nbAime > 0 ? nbAime : ''}</span>
+      </button>
+      <button class="btn-comment-dislike${deteste ? ' active' : ''}"
+              data-comment-id="${comment.id}" title="Je n'aime pas">👎
+        <span class="comment-count">${nbDeteste > 0 ? nbDeteste : ''}</span>
+      </button>
+      <button class="btn-comment-report" data-comment-id="${comment.id}"
+              title="Signaler ce commentaire" aria-label="Signaler ce commentaire">🚩</button>
+    </div>`;
+}
+
+/**
+ * Met à jour à l'écran les actions d'un commentaire après un clic.
+ * @param {Object} comment Commentaire modifié (id, compteurs, états).
+ * @return {void}
+ */
+function rafraichirActionsCommentaire(comment) {
+  const conteneur = document.querySelector(
+    `.modal-comment[data-comment-id="${comment.id}"]`,
+  );
+  if (!conteneur) return;
+
+  const actions = conteneur.querySelector('.comment-actions');
+  if (actions) actions.outerHTML = commentActionsHtml(comment);
 }
 
 /**
