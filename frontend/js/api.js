@@ -260,7 +260,7 @@ export async function createPost(postData) {
         if (detections.length > 0 && publication && publication.id) {
           const motif = 'Détection automatique : ' +
             detections.map((zone) => zone.label).join(', ');
-          reportPost(publication.id, motif).catch((erreur) => {
+          reportPost(publication.id, motif, {automatique: true}).catch((erreur) => {
             console.warn('Signalement automatique impossible :', erreur.message);
           });
         }
@@ -429,19 +429,63 @@ export async function sharePost(postId) {
 }
 
 /**
+ * Signale un commentaire (lien écrit dans Concerner_Com côté serveur).
+ * @param {number} commentId Identifiant du commentaire.
+ * @param {string} reason Motif du signalement.
+ * @return {Promise<Object>} Réponse de l'API.
+ */
+export async function reportComment(commentId, reason) {
+  if (authToken && (await isRealApiAvailable())) {
+    try {
+      const response = await apiFetch(`/comments/${commentId}/report`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', ...authHeaders()},
+        body: JSON.stringify({motif: reason}),
+      });
+      if (response.status === 401) {
+        setAuthToken(null);
+      } else if (response.ok) {
+        return await response.json();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Erreur: ${response.status}`);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiUnavailable)) throw error;
+      console.warn('API indisponible — repli mock pour le signalement');
+      realApiAvailable = false;
+    }
+  }
+
+  console.info(`[MOCK] Commentaire ${commentId} signalé : ${reason}`);
+  return {success: true};
+}
+
+/**
  * Signale une publication.
  * @param {number} postId Identifiant de la publication.
  * @param {string} reason Motif du signalement.
  * @return {Promise<Object>} Résultat du signalement.
  */
-export async function reportPost(postId, reason) {
+/**
+ * Signale une publication.
+ * @param {number} postId Identifiant de la publication.
+ * @param {string} reason Motif du signalement.
+ * @param {Object=} options Options.
+ * @param {boolean=} options.automatique Vrai si la détection est automatique.
+ * @return {Promise<Object>} Réponse de l'API.
+ */
+export async function reportPost(postId, reason, options = {}) {
   // --- API réelle (MariaDB) : session requise ---
   if (authToken && (await isRealApiAvailable())) {
     try {
       const response = await apiFetch(`/posts/${postId}/report`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json', ...authHeaders()},
-        body: JSON.stringify({motif: reason}),
+        body: JSON.stringify({
+          motif: reason,
+          automatique: Boolean(options.automatique),
+        }),
       });
       if (response.status === 401) {
         setAuthToken(null); // jeton expiré : repli mock

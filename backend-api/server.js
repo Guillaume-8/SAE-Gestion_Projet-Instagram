@@ -1147,21 +1147,82 @@ app.post('/api/posts/:id/republish', authRequired, async (req, res) => {
 app.post('/api/posts/:id/report', authRequired, async (req, res) => {
   try {
     const postId = parseInt(req.params.id, 10);
-    const {motif} = req.body || {};
+    const {motif, automatique} = req.body || {};
+    const texteMotif = motif || 'Signalement utilisateur';
 
-    await db.query(
+    // Une détection automatique (modération d'image) est signalée comme telle :
+    // le panneau d'administration peut alors l'identifier.
+    const estAutomatique = automatique === true ||
+      /^d[ée]tection automatique/i.test(texteMotif) ? 1 : 0;
+
+    const [insertion] = await db.query(
       `INSERT INTO Signalement
          (motif, statut, date_signalement, est_automatique, id_utilisateur, id_publication)
-       VALUES (?, 'En attente', NOW(), 0, ?, ?)`,
-      [motif || 'Signalement utilisateur', req.userId, postId],
+       VALUES (?, 'En attente', NOW(), ?, ?, ?)`,
+      [texteMotif, estAutomatique, req.userId, postId],
     );
+
     await db.query(
       'UPDATE Publication SET nombre_signalement = nombre_signalement + 1 WHERE id_publication = ?',
       [postId],
     );
-    res.json({success: true});
+
+    // Contenu détecté automatiquement : masqué jusqu'à la décision d'un modérateur.
+    if (estAutomatique) {
+      await db.query(
+        'UPDATE Publication SET est_cacher = 1 WHERE id_publication = ?',
+        [postId],
+      );
+    }
+
+    res.json({
+      success: true,
+      idSignalement: insertion.insertId,
+      estAutomatique: Boolean(estAutomatique),
+    });
   } catch (err) {
     console.error('Erreur signalement :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
+  }
+});
+
+/**
+ * POST /api/comments/:id/report — signalement d'un commentaire.
+ *
+ * Le signalement porte sur la publication du commentaire (colonne
+ * obligatoire dans Signalement) et le lien vers le commentaire est écrit
+ * dans Concerner_Com : c'est ce que lit le panneau d'administration.
+ */
+app.post('/api/comments/:id/report', authRequired, async (req, res) => {
+  try {
+    const commentId = parseInt(req.params.id, 10);
+    const {motif} = req.body || {};
+
+    const [comments] = await db.query(
+      'SELECT id_publication FROM Commentaire WHERE id_commentaire = ?',
+      [commentId],
+    );
+    if (comments.length === 0) {
+      res.status(404).json({error: 'Commentaire introuvable'});
+      return;
+    }
+
+    const postId = comments[0].id_publication;
+    const [insertion] = await db.query(
+      `INSERT INTO Signalement
+         (motif, statut, date_signalement, est_automatique, id_utilisateur, id_publication)
+       VALUES (?, 'En attente', NOW(), 0, ?, ?)`,
+      [motif || 'Signalement de commentaire', req.userId, postId],
+    );
+
+    await db.query(
+      'INSERT IGNORE INTO Concerner_Com (id_commentaire, id_signalement) VALUES (?, ?)',
+      [commentId, insertion.insertId],
+    );
+
+    res.json({success: true, idSignalement: insertion.insertId});
+  } catch (err) {
+    console.error('Erreur signalement commentaire :', err.message);
     res.status(500).json({error: 'Erreur serveur'});
   }
 });

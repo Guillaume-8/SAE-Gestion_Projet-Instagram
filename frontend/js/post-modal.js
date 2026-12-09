@@ -4,6 +4,7 @@
 
 import {
   toggleLike, toggleDislike, toggleSavedPost, republishPost, reportPost,
+  reportComment,
   getPostById, DEFAULT_AVATAR,
 } from './api.js';
 import { attachMediaFallback } from './media-fallback.js';
@@ -341,7 +342,7 @@ function renderModal(post) {
     
     if (commentReportBtn) {
       const commentId = parseInt(commentReportBtn.dataset.commentId, 10);
-      await reportPost(post.id, `Signalement de commentaire #${commentId}`);
+      await reportComment(commentId, 'Signalement de commentaire');
       addNotification('report', 'Vous avez signalé un commentaire', {postId: post.id});
       showToast('Commentaire signalé.', 'success');
     }

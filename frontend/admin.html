@@ -173,6 +173,33 @@
     let userToBanId = null;
     
     function getCurrentRole() { return document.getElementById('role-simulator').value; }
+
+    /**
+     * Échappe le contenu venant de la base avant insertion dans le HTML.
+     * Sans cela, un texte de publication peut exécuter du script chez le
+     * modérateur (XSS stocké).
+     * @param {*} valeur Valeur à afficher.
+     * @return {string} Texte échappé.
+     */
+    function esc(valeur) {
+        return String(valeur === null || valeur === undefined ? '' : valeur)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * Construit l'URL publique d'un média de publication.
+     * @param {?string} nomFichier Nom du fichier stocké.
+     * @return {string} URL, ou chaîne vide.
+     */
+    function urlMedia(nomFichier) {
+        if (!nomFichier) return '';
+        if (/^https?:\/\//.test(nomFichier)) return nomFichier;
+        return '/api/users/media/' + encodeURIComponent(nomFichier);
+    }
     
     function changeRole() { 
         const role = getCurrentRole();
@@ -280,10 +307,11 @@
 
     function openOriginalPost(index) {
         const r = currentFilteredReports[index];
-        let img = r.nom_fichier_photo ? `<img src="${r.nom_fichier_photo}" class="post-image" style="margin-top:10px;">` : '';
+        const srcMedia = urlMedia(r.nom_fichier_photo);
+        let img = srcMedia ? `<img src="${esc(srcMedia)}" class="post-image" style="margin-top:10px;">` : '';
         document.getElementById('original-post-content').innerHTML = `
-            <span class="post-author" onclick="openStatsModal(${r.id_auteur}, '${r.auteur}')">@${r.auteur} 🔍</span>
-            <p class="post-text">${r.texte_description || '<em>Média uniquement</em>'}</p>
+            <span class="post-author" onclick="openStatsModal(${Number(r.id_auteur)}, '${esc(r.auteur)}')">@${esc(r.auteur)} 🔍</span>
+            <p class="post-text">${r.texte_description ? esc(r.texte_description) : '<em>Média uniquement</em>'}</p>
             ${img}
         `;
         document.getElementById('original-post-modal-overlay').style.display = 'flex';
@@ -399,7 +427,8 @@
             const mostRecent = new Date(Math.max(...dates));
             const dateStr = mostRecent.toLocaleDateString('fr-FR') + ' ' + mostRecent.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
             
-            let img = r.nom_fichier_photo ? `<img src="${r.nom_fichier_photo}" class="post-image">` : '';
+            const srcApercu = urlMedia(r.nom_fichier_photo);
+            let img = srcApercu ? `<img src="${esc(srcApercu)}" class="post-image">` : '';
             const banBtn = (getCurrentRole() === 'admin') ? `<button class="btn btn-warning" onclick="openBanModal(${r.id_auteur})">Bannir</button>` : '';
             
             let contentHtml = '';
@@ -409,18 +438,18 @@
                 // AFFICHAGE POUR UN COMMENTAIRE (Avec bouton "Voir le post")
                 contentHtml = `
                     <div class="context-box">
-                        <div>Sur le post de @${r.auteur} : "${r.texte_description.substring(0, 50)}..."</div>
+                        <div>Sur le post de @${esc(r.auteur)} : "${esc((r.texte_description || '').substring(0, 50))}..."</div>
                         <button class="btn btn-primary" style="padding: 6px; font-size: 11px; width: fit-content;" onclick="openOriginalPost(${index})">👁️ Voir le post d'origine</button>
                     </div>
-                    <span class="post-author" onclick="openStatsModal(${r.id_auteur_com}, '${r.auteur_com}')">🗨️ Commentaire de @${r.auteur_com} 🔍</span>
-                    <p class="post-text">${r.contenu_commentaire}</p>
+                    <span class="post-author" onclick="openStatsModal(${Number(r.id_auteur_com)}, '${esc(r.auteur_com)}')">🗨️ Commentaire de @${esc(r.auteur_com)} 🔍</span>
+                    <p class="post-text">${esc(r.contenu_commentaire)}</p>
                 `;
                 actionBtn = `<button class="btn btn-danger" onclick="deleteComment(${r.id_commentaire})">Suppr. Com</button>`;
             } else {
                 // AFFICHAGE POUR UN POST
                 contentHtml = `
-                    <span class="post-author" onclick="openStatsModal(${r.id_auteur}, '${r.auteur}')">📝 Post de @${r.auteur} 🔍</span>
-                    <p class="post-text">${r.texte_description || '<em>Média uniquement</em>'}</p>${img}
+                    <span class="post-author" onclick="openStatsModal(${Number(r.id_auteur)}, '${esc(r.auteur)}')">📝 Post de @${esc(r.auteur)} 🔍</span>
+                    <p class="post-text">${r.texte_description ? esc(r.texte_description) : '<em>Média uniquement</em>'}</p>${img}
                 `;
                 actionBtn = `<button class="btn btn-danger" onclick="deletePost(${r.id_publication})">Suppr. Post</button>`;
             }
@@ -488,10 +517,10 @@
                 const isLife = item.est_definitif;
                 let endStr = isLife ? "Jamais" : new Date(new Date(item.date_debut).getTime() + item.duree_jour*86400000).toLocaleDateString('fr-FR');
                 const unbanBtn = (getCurrentRole() === 'admin') ? `<button class="btn btn-success" onclick="unbanUser(${item.id_bannissement})">Lever la restriction</button>` : `<div style="color:#a8a8a8;font-size:12px;text-align:center;padding:10px;">Seul un Admin peut gérer les restrictions.</div>`;
-                grid.innerHTML += `<div class="report-card"><div class="card-header"><span class="${isLife?'badge-motif':'badge-warning'}">${isLife?"À vie":item.duree_jour+" jours"}</span><span class="date">Fin : ${endStr}</span></div><div class="card-body"><div class="post-preview"><span class="post-author" onclick="openStatsModal(${item.id_utilisateur}, '${item.pseudonyme}')">@${item.pseudonyme} 🔍</span><p class="post-text">Raison : <strong>${item.motif}</strong></p></div></div><div class="card-actions">${unbanBtn}</div></div>`;
+                grid.innerHTML += `<div class="report-card"><div class="card-header"><span class="${isLife?'badge-motif':'badge-warning'}">${isLife?"À vie":item.duree_jour+" jours"}</span><span class="date">Fin : ${endStr}</span></div><div class="card-body"><div class="post-preview"><span class="post-author" onclick="openStatsModal(${Number(item.id_utilisateur)}, '${esc(item.pseudonyme)}')">@${esc(item.pseudonyme)} 🔍</span><p class="post-text">Raison : <strong>${esc(item.motif)}</strong></p></div></div><div class="card-actions">${unbanBtn}</div></div>`;
             } else {
                 let badge = item.role === 'admin' ? '<span class="badge-motif">Admin</span>' : (item.role === 'moderateur' ? '<span class="badge-ia">Modérateur</span>' : '<span class="badge-success" style="background:#363636;color:white;">User</span>');
-                grid.innerHTML += `<div class="report-card"><div class="card-header">${badge}<span class="date">Bans: ${item.nombre_de_bannissement}</span></div><div class="card-body" style="align-items:center; text-align:center;"><span class="post-author" style="font-size:20px; margin:20px 0;">@${item.pseudonyme}</span></div><div class="card-actions"><button class="btn btn-primary" onclick="openStatsModal(${item.id_utilisateur}, '${item.pseudonyme}')">Gérer le compte</button></div></div>`;
+                grid.innerHTML += `<div class="report-card"><div class="card-header">${badge}<span class="date">Bans: ${item.nombre_de_bannissement}</span></div><div class="card-body" style="align-items:center; text-align:center;"><span class="post-author" style="font-size:20px; margin:20px 0;">@${esc(item.pseudonyme)}</span></div><div class="card-actions"><button class="btn btn-primary" onclick="openStatsModal(${Number(item.id_utilisateur)}, '${esc(item.pseudonyme)}')">Gérer le compte</button></div></div>`;
             }
         });
     }
