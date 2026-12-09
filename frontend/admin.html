@@ -448,11 +448,16 @@
             
             const srcApercu = urlMedia(r.nom_fichier_photo);
             let img = srcApercu ? `<img src="${esc(srcApercu)}" class="post-image">` : '';
-            // Un administrateur ne peut pas être banni : le bouton disparaît.
-            const auteurEstAdmin = r.role_auteur === 'admin';
-            const banBtn = (getCurrentRole() === 'admin' && !auteurEstAdmin)
-                ? `<button class="btn btn-warning" onclick="openBanModal(${Number(r.id_auteur)})">Bannir</button>`
-                : (auteurEstAdmin ? '<button class="btn btn-warning" disabled title="Compte administrateur : bannissement impossible">Admin protégé</button>' : '');
+            // Cible du bannissement : l'auteur du commentaire s'il s'agit d'un
+            // commentaire, sinon l'auteur de la publication.
+            const cibleId = r.id_commentaire ? r.id_auteur_com : r.id_auteur;
+            const cibleRole = r.id_commentaire ? r.role_auteur_com : r.role_auteur;
+            const auteurEstAdmin = cibleRole === 'admin';
+            const banBtn = auteurEstAdmin
+                ? '<button class="btn btn-warning" disabled title="Compte administrateur : bannissement impossible">Admin protégé</button>'
+                : (getCurrentRole() === 'admin'
+                    ? `<button class="btn btn-warning" onclick="openBanModal(${Number(cibleId)})">Bannir</button>`
+                    : '');
             
             let contentHtml = '';
             let actionBtn = '';

@@ -101,7 +101,8 @@ router.get('/reports', requireModOrAdmin, async (req, res) => {
         u_auteur.role AS role_auteur,
         c.id_commentaire, c.contenu AS contenu_commentaire,
         u_auteur_com.pseudonyme AS auteur_com,
-        u_auteur_com.id_utilisateur AS id_auteur_com
+        u_auteur_com.id_utilisateur AS id_auteur_com,
+        u_auteur_com.role AS role_auteur_com
       FROM Signalement s
       LEFT JOIN Concerner_Com cc ON s.id_signalement = cc.id_signalement
       LEFT JOIN Commentaire c ON cc.id_commentaire = c.id_commentaire
@@ -129,6 +130,7 @@ router.get('/reports', requireModOrAdmin, async (req, res) => {
           contenu_commentaire: r.contenu_commentaire,
           auteur_com: r.auteur_com,
           id_auteur_com: r.id_auteur_com,
+          role_auteur_com: r.role_auteur_com || 'user',
           total_reports: 0,
           details_signalements: [],
         };

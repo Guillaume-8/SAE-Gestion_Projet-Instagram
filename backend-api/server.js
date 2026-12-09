@@ -588,7 +588,8 @@ app.get('/api/users/search', async (req, res) => {
     const [rows] = await db.query(
       `SELECT u.id_utilisateur, u.pseudonyme, u.photo_profil,
               (SELECT COUNT(*) FROM Publication p
-                WHERE p.id_utilisateur = u.id_utilisateur) AS postsCount
+                WHERE p.id_utilisateur = u.id_utilisateur
+                  AND p.est_supprimer = 0 AND p.est_cacher = 0) AS postsCount
        FROM Utilisateur u
        WHERE u.pseudonyme LIKE ?
        ORDER BY u.pseudonyme
@@ -625,7 +626,8 @@ app.get('/api/users/me', authRequired, async (req, res) => {
     };
     try {
       const [[p]] = await db.query(
-        'SELECT COUNT(*) AS c FROM Publication WHERE id_utilisateur = ?',
+        `SELECT COUNT(*) AS c FROM Publication
+         WHERE id_utilisateur = ? AND est_supprimer = 0 AND est_cacher = 0`,
         [req.userId],
       );
       const [[f]] = await db.query(
@@ -649,7 +651,7 @@ app.get('/api/users/me', authRequired, async (req, res) => {
       const [rows] = await db.query(
         `SELECT id_publication, nom_fichier_photo, nom_fichier_video
          FROM Publication
-         WHERE id_utilisateur = ?
+         WHERE id_utilisateur = ? AND est_supprimer = 0 AND est_cacher = 0
          ORDER BY date_publication DESC`,
         [req.userId],
       );
@@ -851,7 +853,8 @@ app.get('/api/users/:pseudonyme', authOptional, async (req, res) => {
     }
 
     const [[p]] = await db.query(
-      'SELECT COUNT(*) AS c FROM Publication WHERE id_utilisateur = ?',
+      `SELECT COUNT(*) AS c FROM Publication
+       WHERE id_utilisateur = ? AND est_supprimer = 0 AND est_cacher = 0`,
       [user.id_utilisateur],
     );
     const [[f]] = await db.query(
@@ -868,7 +871,7 @@ app.get('/api/users/:pseudonyme', authOptional, async (req, res) => {
       const [prows] = await db.query(
         `SELECT id_publication, nom_fichier_photo, nom_fichier_video
          FROM Publication
-         WHERE id_utilisateur = ? AND est_supprimer = 0
+         WHERE id_utilisateur = ? AND est_supprimer = 0 AND est_cacher = 0
          ORDER BY date_publication DESC`,
         [user.id_utilisateur],
       );
