@@ -420,6 +420,7 @@ function setupEventDelegation(container) {
       btnSignale.disabled = true;
       try {
         await reportComment(commentId, 'Signalement de commentaire');
+        addNotification('report', 'Vous avez signalé un commentaire', {postId});
         btnSignale.textContent = '✅';
         btnSignale.title = 'Commentaire signalé';
         showToast('Commentaire signalé.', 'success');

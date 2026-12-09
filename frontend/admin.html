@@ -10,6 +10,22 @@
         .top-bar { max-width: 1200px; margin: 0 auto 20px; display: flex; justify-content: space-between; align-items: center; background: #121212; padding: 10px 20px; border-radius: 12px; border: 1px solid #262626; }
         .top-bar select { background: #000; color: #fff; border: 1px solid #363636; padding: 8px 15px; border-radius: 8px; outline: none; }
         .role-desc { font-size: 13px; color: #0095f6; font-weight: 600; }
+        .btn-retour {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            margin-right: 6px;
+            border-radius: 8px;
+            border: 1px solid #363636;
+            background: #000;
+            color: #f5f5f5;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .btn-retour:hover { background: #1c1c1c; border-color: #0095f6; }
         
         .header { max-width: 1200px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px; }
         .header h1 { font-size: 28px; font-weight: 700; }
@@ -70,7 +86,8 @@
 
 <div class="top-bar">
     <div>
-        <span style="font-size: 13px; color: #a8a8a8; margin-right: 10px;">Simulation :</span>
+        <a class="btn-retour" href="/index.html#/feed" title="Revenir à l'application">← Retour à l'application</a>
+        <span style="font-size: 13px; color: #a8a8a8; margin: 0 10px;">Simulation :</span>
         <select id="role-simulator" onchange="changeRole()">
             <option value="admin">👨‍💻 Admin (Comptes, Rôles, Contenus)</option>
             <option value="moderateur">🛡️ Modérateur (Contenus uniquement)</option>

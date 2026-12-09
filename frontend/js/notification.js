@@ -230,10 +230,16 @@ export function initNotifications() {
   // Nouveau message reçu (on ignore ses propres messages).
   messageHandler = (msg) => {
     if (!msg || msg.pseudonyme === currentPseudo) return;
-    addNotification('message', `${msg.pseudonyme} vous a envoyé un message`, {
-      actor: msg.pseudonyme,
-    });
-    afficherAlerteDirecte('message', `${msg.pseudonyme} vous a envoyé un message`);
+
+    // Expéditeur inconnu : message neutre plutôt qu'un pseudo technique.
+    const expediteur = (msg.pseudonyme || '').trim();
+    const inconnu = expediteur === '' || /^(unknown|inconnu|undefined|null)$/i.test(expediteur);
+    const texte = inconnu ?
+      'Vous avez reçu un message' :
+      `${expediteur} vous a envoyé un message`;
+
+    addNotification('message', texte, {actor: inconnu ? null : expediteur});
+    afficherAlerteDirecte('message', texte);
   };
   socket.on('receive_message', messageHandler);
 
