@@ -10,6 +10,7 @@ import {
   sharePost,
   republishPost,
   addComment,
+  reportComment,
   toggleSavedPost, DEFAULT_AVATAR,
 } from './api.js';
 import { showPostModal } from './post-modal.js';
@@ -61,12 +62,21 @@ function commentsLabel(count) {
  * @return {string} Chaîne HTML du commentaire.
  */
 function createCommentElement(comment) {
+  const aime = Boolean(comment.liked);
+  const deteste = Boolean(comment.disliked);
+
   return `
     <div class="comment-item" data-comment-id="${comment.id}">
       <span class="comment-author">${escapeHtml(comment.author)}</span>
       <span class="comment-text">${escapeHtml(comment.text)}</span>
-      <button class="btn-comment-like" title="J'aime ce commentaire">👍</button>
-      <button class="btn-comment-dislike" title="Je n'aime pas ce commentaire">👎</button>
+      <span class="comment-actions">
+        <button class="btn-comment-like${aime ? ' active' : ''}"
+                data-comment-id="${comment.id}" title="J'aime ce commentaire">👍</button>
+        <button class="btn-comment-dislike${deteste ? ' active' : ''}"
+                data-comment-id="${comment.id}" title="Je n'aime pas ce commentaire">👎</button>
+        <button class="btn-comment-report" data-comment-id="${comment.id}"
+                title="Signaler ce commentaire" aria-label="Signaler ce commentaire">🚩</button>
+      </span>
     </div>
   `;
 }
@@ -122,13 +132,13 @@ function createPostElement(post) {
         <p class="post-caption">
           <strong>${escapeHtml(post.author)}</strong> ${createCaptionHtml(post.caption)}
         </p>
-        <button class="btn-view-comments">
+        <button class="btn-view-comments"${commentsCount === 0 ? ' disabled aria-disabled="true"' : ''}>
           ${commentsLabel(commentsCount)}
         </button>
         <time class="post-time">${post.createdAt}</time>
       </div>
 
-      <section class="comments-section hidden">
+      <section class="comments-section">
         <div class="comments-list">
           ${commentsHtml}
         </div>
@@ -289,7 +299,10 @@ function handleReport(article, postId) {
  */
 function toggleComments(article) {
   const section = article.querySelector('.comments-section');
-  section.classList.toggle('hidden');
+  if (!section) return;
+  // Seule la liste se replie : le champ de saisie reste toujours accessible.
+  const liste = section.querySelector('.comments-list');
+  if (liste) liste.classList.toggle('hidden');
 }
 
 /**
@@ -382,13 +395,38 @@ function setupEventDelegation(container) {
       return;
     }
 
-    if (event.target.closest('.btn-comment-like')) {
-      event.target.closest('.btn-comment-like').classList.toggle('active');
+    const btnAime = event.target.closest('.btn-comment-like');
+    if (btnAime) {
+      const item = btnAime.closest('.comment-item');
+      const aime = !btnAime.classList.contains('active');
+      btnAime.classList.toggle('active', aime);
+      // Une seule réaction à la fois.
+      item?.querySelector('.btn-comment-dislike')?.classList.remove('active');
       return;
     }
 
-    if (event.target.closest('.btn-comment-dislike')) {
-      event.target.closest('.btn-comment-dislike').classList.toggle('active');
+    const btnDeteste = event.target.closest('.btn-comment-dislike');
+    if (btnDeteste) {
+      const item = btnDeteste.closest('.comment-item');
+      const deteste = !btnDeteste.classList.contains('active');
+      btnDeteste.classList.toggle('active', deteste);
+      item?.querySelector('.btn-comment-like')?.classList.remove('active');
+      return;
+    }
+
+    const btnSignale = event.target.closest('.btn-comment-report');
+    if (btnSignale) {
+      const commentId = parseInt(btnSignale.dataset.commentId, 10);
+      btnSignale.disabled = true;
+      try {
+        await reportComment(commentId, 'Signalement de commentaire');
+        btnSignale.textContent = '✅';
+        btnSignale.title = 'Commentaire signalé';
+        showToast('Commentaire signalé.', 'success');
+      } catch (erreur) {
+        btnSignale.disabled = false;
+        showToast(erreur.message || 'Signalement impossible.', 'error');
+      }
       return;
     }
   });

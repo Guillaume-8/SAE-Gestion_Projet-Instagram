@@ -4,6 +4,8 @@
  * non-lues et pastille dans la barre de navigation.
  */
 
+import {showToast} from './toast.js';
+
 const SETTINGS_KEY = 'instaclone_notification_settings';
 const LIST_KEY = 'lifeinvader_notifications';
 const MAX_ITEMS = 60;
@@ -163,10 +165,53 @@ export function clearNotifications() {
 }
 
 /**
+ * Affiche une notification reçue en direct.
+ *
+ * Dans l'application : un toast. Si l'onglet est en arrière-plan, le
+ * navigateur affiche une notification système (permission demandée au
+ * premier lancement).
+ *
+ * @param {string} type Type de la notification.
+ * @param {string} texte Message à afficher.
+ * @return {void}
+ */
+export function afficherAlerteDirecte(type, texte) {
+  const surMessagerie = window.location.hash.startsWith('#/messages');
+  const enArrierePlan = document.hidden || !document.hasFocus();
+
+  // Notification système quand on n'est pas sur la page.
+  if (enArrierePlan) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        const notif = new Notification('LifeInvader', {
+          body: texte,
+          tag: `lifeinvader-${type}`,
+          icon: 'assets/images/default-avatar.svg',
+        });
+        notif.onclick = () => window.focus();
+      } catch (erreur) {
+        console.warn('Notification navigateur impossible :', erreur.message);
+      }
+    }
+    return;
+  }
+
+  // Toast interne, sauf sur la messagerie qui gère déjà ses propres alertes.
+  if (!(surMessagerie && type === 'message')) {
+    showToast(texte, 'info');
+  }
+}
+
+/**
  * Initialise les écouteurs Socket.io et la pastille.
  */
 export function initNotifications() {
   updateBadgeUI();
+
+  // Permission pour les notifications système (une seule fois).
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
 
   if (typeof window.io !== 'undefined' && !window.socket) {
     window.socket = window.io();
@@ -188,6 +233,7 @@ export function initNotifications() {
     addNotification('message', `${msg.pseudonyme} vous a envoyé un message`, {
       actor: msg.pseudonyme,
     });
+    afficherAlerteDirecte('message', `${msg.pseudonyme} vous a envoyé un message`);
   };
   socket.on('receive_message', messageHandler);
 
@@ -198,6 +244,7 @@ export function initNotifications() {
       actor: data.likedBy,
       postId: data.postId,
     });
+    afficherAlerteDirecte('like', `${data.likedBy} a aimé votre publication`);
   };
   socket.on('post_liked', likeHandler);
 }

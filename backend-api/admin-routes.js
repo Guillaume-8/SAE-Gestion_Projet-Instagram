@@ -98,6 +98,7 @@ router.get('/reports', requireModOrAdmin, async (req, res) => {
         u_plaignant.pseudonyme AS plaignant,
         p.id_publication, p.texte_description, p.nom_fichier_photo,
         u_auteur.pseudonyme AS auteur, u_auteur.id_utilisateur AS id_auteur,
+        u_auteur.role AS role_auteur,
         c.id_commentaire, c.contenu AS contenu_commentaire,
         u_auteur_com.pseudonyme AS auteur_com,
         u_auteur_com.id_utilisateur AS id_auteur_com
@@ -123,6 +124,7 @@ router.get('/reports', requireModOrAdmin, async (req, res) => {
           nom_fichier_photo: r.nom_fichier_photo,
           auteur: r.auteur,
           id_auteur: r.id_auteur,
+          role_auteur: r.role_auteur || 'user',
           id_commentaire: r.id_commentaire,
           contenu_commentaire: r.contenu_commentaire,
           auteur_com: r.auteur_com,
@@ -286,6 +288,16 @@ router.put('/post/:id/restore', requireModOrAdmin, async (req, res) => {
 router.put('/user/:id/ban', requireAdmin, async (req, res) => {
   const {motif, duree_jour, est_definitif} = req.body || {};
   try {
+    // Un administrateur ne peut pas être banni, même par un autre admin.
+    const [cibles] = await db.query(
+      'SELECT role FROM Utilisateur WHERE id_utilisateur = ?',
+      [req.params.id],
+    );
+    if (cibles.length > 0 && cibles[0].role === 'admin') {
+      res.status(403).json({error: 'Un compte administrateur ne peut pas être banni.'});
+      return;
+    }
+
     await db.query(
       `INSERT INTO Bannissement
          (motif, duree_jour, est_definitif, date_debut, id_utilisateur)

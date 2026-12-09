@@ -431,7 +431,11 @@
             
             const srcApercu = urlMedia(r.nom_fichier_photo);
             let img = srcApercu ? `<img src="${esc(srcApercu)}" class="post-image">` : '';
-            const banBtn = (getCurrentRole() === 'admin') ? `<button class="btn btn-warning" onclick="openBanModal(${r.id_auteur})">Bannir</button>` : '';
+            // Un administrateur ne peut pas être banni : le bouton disparaît.
+            const auteurEstAdmin = r.role_auteur === 'admin';
+            const banBtn = (getCurrentRole() === 'admin' && !auteurEstAdmin)
+                ? `<button class="btn btn-warning" onclick="openBanModal(${Number(r.id_auteur)})">Bannir</button>`
+                : (auteurEstAdmin ? '<button class="btn btn-warning" disabled title="Compte administrateur : bannissement impossible">Admin protégé</button>' : '');
             
             let contentHtml = '';
             let actionBtn = '';
