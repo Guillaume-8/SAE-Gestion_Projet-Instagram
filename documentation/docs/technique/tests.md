@@ -306,16 +306,6 @@ L'accès au panneau d'administration est filtré par le rôle : 401 sans jeton, 
 | T11 — Uploads | OK | UUID + refus .php |
 | T12 — Administration | OK | Rôles vérifiés par jeton, actions répercutées dans le fil |
 
-## Anomalies connues et limites
-
-| Élément | Description | Impact |
-| --- | --- | --- |
-| Like de commentaire | Mise à jour locale uniquement | Compteur non conservé |
-| Partage | Route API présente, pas de bouton | Copie manuelle de l'URL |
-| Taille d'upload | Interface 50 Mo, serveur 20 Mo | Échec entre 20 et 50 Mo |
-| Signalement automatique | Publication masquée dès la détection, jusqu'à la décision | Restauration manuelle depuis le panneau d'administration |
-| Notification de l'auteur | Aucune alerte quand un contenu est masqué | L'auteur ne sait pas pourquoi sa publication a disparu |
-
 Tests sur la base de données :
 
 # Tests fonctionnels de la base de données
