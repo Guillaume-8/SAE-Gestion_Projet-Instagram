@@ -193,7 +193,7 @@ Le genre « Homme » s'affiche sous le nom d'utilisateur. Si la case n'est pas c
 
 Tests sur le front-end (campagnes du rapport de tests LifeInvader) :
 
-# Tests fonctionnels du front-end — campagnes T1 à T11
+# Tests fonctionnels du front-end — campagnes T1 à T12
 
 Cette page présente les campagnes de tests réalisées sur la partie front-end, du premier écran statique jusqu'aux fonctionnalités actuelles (publications, filtres, profil, amis, messagerie temps réel, modération). Les tests ont été menés sous WSL (Ubuntu), avec Apache en frontal (port 443), l'API publications (Node, port 3001), la messagerie (Node, port 3000) et MariaDB.
 
@@ -281,6 +281,14 @@ Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'
 
 ![Réponse d'erreur pour un fichier .php](./images/uploads_refus_php.png)
 
+## Interface d'administration et modération (T12)
+
+L'accès au panneau d'administration est filtré par le rôle : 401 sans jeton, 403 pour un compte simple (l'entrée « Administration » est absente du menu et `/api/admin/reports` répond 403). Connecté avec le compte administrateur, le panneau affiche « Mode Administrateur » avec le rôle en lecture seule. L'onglet « En attente » regroupe les signalements par publication ou par commentaire avec leur compteur, « Voir le post d'origine » affiche le texte et l'image (servie par `/api/users/media/`), et « Suppr. Post » supprime la publication : elle disparaît du fil et est marquée « Traité (Supprimé) » dans l'historique. Un commentaire signalé depuis le fil apparaît dans le panneau avec le bouton « Suppr. Com ». Fonctionnel.
+
+![Signalements en attente dans le panneau d'administration](./images/admin_signalements_attente.png)
+
+![Onglet comptes : rôles et bannissements](./images/admin_onglet_comptes.png)
+
 ## Synthèse des résultats
 
 | Campagne | Statut | Remarque |
@@ -296,6 +304,7 @@ Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'
 | T9 — Messagerie | OK | Temps réel + médias |
 | T10 — Modération | OK | `frontend/models/nudenet-320n.onnx` |
 | T11 — Uploads | OK | UUID + refus .php |
+| T12 — Administration | OK | Rôles vérifiés par jeton, actions répercutées dans le fil |
 
 ## Anomalies connues et limites
 
@@ -304,7 +313,8 @@ Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'
 | Like de commentaire | Mise à jour locale uniquement | Compteur non conservé |
 | Partage | Route API présente, pas de bouton | Copie manuelle de l'URL |
 | Taille d'upload | Interface 50 Mo, serveur 20 Mo | Échec entre 20 et 50 Mo |
-| Signalement automatique | Publication signalée mais non masquée | Pas de file de modération côté API |
+| Signalement automatique | Publication masquée dès la détection, jusqu'à la décision | Restauration manuelle depuis le panneau d'administration |
+| Notification de l'auteur | Aucune alerte quand un contenu est masqué | L'auteur ne sait pas pourquoi sa publication a disparu |
 
 Tests sur la base de données :
 
