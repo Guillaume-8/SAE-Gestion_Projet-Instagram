@@ -1,24 +1,20 @@
+# Dépendances
 node_modules/
+
+# Médias générés par les utilisateurs (messagerie) — jamais versionnés
+backend-messagerie/uploads/*
+!backend-messagerie/uploads/.gitkeep
+
+# Certificats et secrets locaux
+certs/
 .env
+
+# Divers
 *.log
 .DS_Store
 *:Zone.Identifier
-.docusaurus/
-build/
-
-# Certificats et clés privées
-certs/
-*.pem
-*.key
-*.xdb
-
-# Généré par Docusaurus (documentation/)
-documentation/.docusaurus/
-documentation/build/
-
-# Images envoyées dans la messagerie (contenu utilisateur, pas du code)
-backend-messagerie/uploads/
-
-# Base de données locale : contient des données de test par poste de travail,
-# pas versionnée (déjà exclue côté branche GitHub d'origine).
+backend-api/package-lock.json
+backend-messagerie/package-lock.json
+package-lock.json
+package.json
 backend-messagerie/database_lifeinvader.db

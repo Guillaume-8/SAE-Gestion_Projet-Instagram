@@ -1,14 +1,15 @@
 /**
  * @fileoverview Vue d'édition du profil utilisateur.
- * Permet de modifier le nom d'utilisateur, le nom complet, le genre, la bio
+ * Permet de modifier le nom d'utilisateur, le nom complet, la bio
  * et la photo de profil (via URL ou fichier local).
  */
 
-import { getCurrentUser, updateProfile } from '../api.js';
-import { moderateImageFile } from '../moderation.js';
-
-// Ignore le résultat d'une analyse si un autre fichier a été choisi entre-temps.
-let avatarSelectionCounter = 0;
+import { getCurrentUser, updateProfile, DEFAULT_AVATAR } from '../api.js';
+import {showToast} from '../toast.js';
+import {
+  FILTRES, chargerImage, dessinerFiltre, creerVignette,
+} from '../filters.js';
+import {analyserImage} from '../moderation-adaptateur.js';
 
 /**
  * Rend le squelette HTML de la vue Edit Profile.
@@ -32,27 +33,28 @@ export function render() {
           </div>
 
           <div class="form-group">
-            <label for="input-gender">Genre</label>
-            <select id="input-gender">
-              <option value="unspecified">Je préfère ne pas le préciser</option>
-              <option value="female">Femme</option>
-              <option value="male">Homme</option>
-              <option value="other">Autre</option>
-            </select>
-            <label class="form-checkbox" for="input-show-gender">
-              <input type="checkbox" id="input-show-gender">
-              Afficher mon genre sur mon profil
-            </label>
-          </div>
-
-          <div class="form-group">
             <label for="input-bio">Biographie</label>
             <textarea id="input-bio" rows="3" placeholder="Décrivez-vous en quelques mots..."></textarea>
           </div>
 
           <div class="form-group">
-            <label for="input-avatar">Photo de profil (URL)</label>
+            <label for="input-gender">Genre</label>
+            <select id="input-gender">
+              <option value="">Non précisé</option>
+              <option value="female">Femme</option>
+              <option value="male">Homme</option>
+              <option value="other">Autre</option>
+            </select>
+            <label class="gender-visibility">
+              <input type="checkbox" id="input-show-gender">
+              <span>Afficher mon genre sur mon profil (sinon il reste privé)</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="input-avatar">Photo de profil (URL, facultative)</label>
             <input type="url" id="input-avatar" placeholder="https://example.com/photo.jpg">
+            <span class="form-hint">Les images importées sont redimensionnées en 512 px.</span>
           </div>
 
           <div class="form-group">
@@ -62,6 +64,14 @@ export function render() {
               <input type="file" id="input-avatar-file" accept="image/png, image/jpeg, image/webp, image/gif" hidden>
               <span id="avatar-file-name" class="avatar-file-name"></span>
             </div>
+          </div>
+
+          <div class="form-group" id="avatar-filters" hidden>
+            <label>Filtre de la photo</label>
+            <div class="filter-strip" id="avatar-filter-strip"></div>
+            <span class="field-hint">
+              Le filtre est appliqué à la photo de profil enregistrée.
+            </span>
           </div>
 
           <div class="form-group">
@@ -91,23 +101,16 @@ async function loadUserData() {
     const user = await getCurrentUser();
     document.getElementById('input-username').value = user.username;
     document.getElementById('input-name').value = user.name || '';
-    document.getElementById('input-gender').value = user.gender || 'unspecified';
-    document.getElementById('input-show-gender').checked = Boolean(user.showGender);
-    updateShowGenderState();
     document.getElementById('input-bio').value = user.bio || '';
-    document.getElementById('input-avatar').value = user.avatar;
-    document.getElementById('avatar-preview').src = user.avatar;
+    document.getElementById('input-gender').value = user.gender || '';
+    document.getElementById('input-show-gender').checked = Boolean(user.showGender);
+    // Pas de photo importée : champ vide, l'image par défaut sert d'aperçu.
+    const hasPhoto = user.avatar && user.avatar !== DEFAULT_AVATAR;
+    document.getElementById('input-avatar').value = hasPhoto ? user.avatar : '';
+    document.getElementById('avatar-preview').src = hasPhoto ? user.avatar : DEFAULT_AVATAR;
   } catch (error) {
     console.error('Erreur de chargement du profil:', error);
   }
-}
-
-/**
- * Désactive l'option d'affichage du genre lorsqu'aucun genre n'est précisé.
- */
-function updateShowGenderState() {
-  const gender = document.getElementById('input-gender').value;
-  document.getElementById('input-show-gender').disabled = gender === 'unspecified';
 }
 
 /**
@@ -119,74 +122,163 @@ function updateAvatarPreview() {
   const preview = document.getElementById('avatar-preview');
 
   preview.onerror = function() {
-    preview.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23ccc" width="100" height="100"/%3E%3C/svg%3E';
+    preview.onerror = null;
+    preview.src = DEFAULT_AVATAR;
   };
 
-  if (avatarUrl) {
-    preview.src = avatarUrl;
-  } else {
-    preview.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23ccc" width="100" height="100"/%3E%3C/svg%3E';
-  }
+  preview.src = avatarUrl || DEFAULT_AVATAR;
+}
+
+/**
+ * Côté maximum de l'avatar enregistré, en pixels.
+ * Au-delà, l'image est réduite : un avatar de 4 Mo alourdirait chaque
+ * réponse de l'API (le fil transporte l'avatar de chaque auteur).
+ * @const {number}
+ */
+const TAILLE_MAX_AVATAR = 512;
+
+/**
+ * Taille maximale acceptée pour un data URL d'avatar (≈ 200 Ko).
+ * @const {number}
+ */
+const TAILLE_MAX_DATA_URL = 300000;
+
+/**
+ * Canvas hors écran et pixels d'origine de la photo de profil choisie.
+ * Conservés pour pouvoir réappliquer un filtre sans cumul.
+ */
+let avatarOrigine = null;
+let avatarCanvas = null;
+let filtreAvatar = 'original';
+
+/**
+ * Convertit le canvas courant en data URL et met à jour l'aperçu,
+ * le champ caché et l'indication de taille.
+ *
+ * @param {File} fichier Fichier d'origine (pour le nom affiché).
+ * @return {void}
+ */
+function exporterAvatar(fichier) {
+  // JPEG systématique : compact et compatible avec la limite de 200 Ko.
+  const dataUrl = avatarCanvas.toDataURL('image/jpeg', 0.85);
+
+  document.getElementById('input-avatar').value = dataUrl;
+  document.getElementById('avatar-preview').src = dataUrl;
+
+  const nom = fichier ? fichier.name : 'photo';
+  document.getElementById('avatar-file-name').textContent =
+    '📄 ' + nom + ' (' + Math.round(dataUrl.length / 1024) + ' Ko' +
+    (filtreAvatar === 'original' ? '' : ', filtre ' + filtreAvatar) + ')';
+}
+
+/**
+ * Construit la bande de vignettes de filtres pour la photo de profil.
+ *
+ * @param {ImageData} origine Pixels de la photo redimensionnée.
+ * @param {File} fichier Fichier d'origine.
+ * @return {void}
+ */
+function afficherFiltresAvatar(origine, fichier) {
+  const bande = document.getElementById('avatar-filter-strip');
+  bande.innerHTML = '';
+
+  FILTRES.forEach((filtre) => {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'filter-thumb' +
+      (filtre.id === 'original' ? ' active' : '');
+    bouton.dataset.filter = filtre.id;
+    bouton.title = filtre.label;
+
+    bouton.appendChild(creerVignette(origine, filtre.id));
+
+    const libelle = document.createElement('span');
+    libelle.className = 'filter-thumb-label';
+    libelle.textContent = filtre.label;
+    bouton.appendChild(libelle);
+
+    bouton.addEventListener('click', () => {
+      filtreAvatar = filtre.id;
+      dessinerFiltre(avatarCanvas, origine, filtre.id);
+      exporterAvatar(fichier);
+      bande.querySelectorAll('.filter-thumb').forEach((autre) => {
+        autre.classList.toggle('active', autre === bouton);
+      });
+    });
+
+    bande.appendChild(bouton);
+  });
+
+  document.getElementById('avatar-filters').hidden = false;
+}
+
+/**
+ * Masque la bande de filtres et oublie l'image chargée.
+ * @return {void}
+ */
+function masquerFiltresAvatar() {
+  const champ = document.getElementById('avatar-filters');
+  if (champ) champ.hidden = true;
+  const bande = document.getElementById('avatar-filter-strip');
+  if (bande) bande.innerHTML = '';
+  avatarOrigine = null;
+  avatarCanvas = null;
+  filtreAvatar = 'original';
 }
 
 /**
  * Gère la sélection d'un fichier image local pour l'avatar.
- * Convertit l'image en data URL (base64) pour la prévisualisation
- * et l'enregistrement.
+ * L'image est redimensionnée, proposée avec des filtres, puis convertie
+ * en data URL qui sera enregistré en base.
  */
 function handleAvatarFileSelect() {
   const fileInput = document.getElementById('input-avatar-file');
   const fileNameSpan = document.getElementById('avatar-file-name');
-  const urlInput = document.getElementById('input-avatar');
-  const submitBtn = document.querySelector('#edit-profile-form button[type="submit"]');
 
   fileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Veuillez choisir un fichier image (PNG, JPEG, WebP ou GIF).');
+      showToast('Veuillez choisir un fichier image (PNG, JPEG, WebP ou GIF).', 'error');
       fileInput.value = '';
       return;
     }
 
-    const selection = ++avatarSelectionCounter;
-    fileNameSpan.textContent = "🔍 Analyse de l'image...";
-    submitBtn.disabled = true;
-    let result;
     try {
-      result = await moderateImageFile(file);
-    } catch (error) {
-      if (selection !== avatarSelectionCounter) return;
-      fileNameSpan.textContent = '';
+      fileNameSpan.textContent = '🔍 Analyse de l\u2019image…';
+
+      // Modération : sur la photo de profil, il n'y a pas de modérateur
+      // derrière, donc c'est la copie pixellisée qui est envoyée.
+      const analyse = await analyserImage(file);
+      const fichierAvatar = analyse.censoredFile || file;
+
+      if (analyse.censoredFile) {
+        showToast('Contenu repéré : la photo sera enregistrée pixellisée.', 'info');
+      }
+
+      const {canvas, imageData} = await chargerImage(fichierAvatar, TAILLE_MAX_AVATAR);
+
+      avatarCanvas = canvas;
+      avatarOrigine = imageData;
+      filtreAvatar = 'original';
+
+      dessinerFiltre(avatarCanvas, avatarOrigine, 'original');
+      exporterAvatar(file);
+
+      if (document.getElementById('input-avatar').value.length > TAILLE_MAX_DATA_URL) {
+        showToast('Image trop lourde même après compression. Choisissez-en une autre.', 'error');
+        fileInput.value = '';
+        masquerFiltresAvatar();
+        return;
+      }
+
+      afficherFiltresAvatar(avatarOrigine, file);
+    } catch (erreur) {
+      showToast(erreur.message, 'error');
       fileInput.value = '';
-      alert(error.message);
-      return;
-    } finally {
-      if (selection === avatarSelectionCounter) submitBtn.disabled = false;
+      fileNameSpan.textContent = '';
     }
-    if (selection !== avatarSelectionCounter) return;
-
-    // Pas de modérateur pour les photos de profil : si quelque chose a été
-    // repéré, c'est la version pixellisée qui devient l'avatar.
-    const avatarFile = result.censoredFile || result.file;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target.result;
-      // Injecte le data URL dans le champ URL (c'est ce qui sera enregistré)
-      urlInput.value = dataUrl;
-      // Met à jour la prévisualisation
-      const preview = document.getElementById('avatar-preview');
-      preview.src = dataUrl;
-      // Affiche le nom du fichier choisi
-      fileNameSpan.textContent = '📄 ' + file.name +
-        (result.censoredFile
-          ? ' — ⚠️ contenu sensible détecté : image pixellisée'
-          : '') +
-        (result.gestureDetectionAvailable ? '' : ' — ⚠ gestes non vérifiés');
-    };
-    reader.readAsDataURL(avatarFile);
   });
 
   document.getElementById('btn-avatar-file').addEventListener('click', () => {
@@ -203,11 +295,10 @@ async function handleEditSubmit(event) {
 
   const username = document.getElementById('input-username').value.trim();
   const name = document.getElementById('input-name').value.trim();
-  const gender = document.getElementById('input-gender').value;
-  const showGender =
-    gender !== 'unspecified' && document.getElementById('input-show-gender').checked;
   const bio = document.getElementById('input-bio').value.trim();
   const avatar = document.getElementById('input-avatar').value.trim();
+  const gender = document.getElementById('input-gender').value;
+  const showGender = document.getElementById('input-show-gender').checked;
   const errorEl = document.getElementById('edit-error');
   const submitBtn = event.target.querySelector('button[type="submit"]');
 
@@ -219,11 +310,21 @@ async function handleEditSubmit(event) {
     if (!username) {
       throw new Error("Le nom d'utilisateur est obligatoire");
     }
-    if (!avatar) {
-      throw new Error("La photo de profil est obligatoire (URL ou fichier)");
+    if (username.length > 50) {
+      throw new Error("Le nom d'utilisateur ne peut pas dépasser 50 caractères");
+    }
+    if (!/^[\p{L}\p{N}._-]+$/u.test(username)) {
+      throw new Error("Le nom d'utilisateur ne peut contenir que des lettres, " +
+        'chiffres, points, tirets et underscores');
+    }
+    if (bio.length > 500) {
+      throw new Error('La biographie ne peut pas dépasser 500 caractères');
+    }
+    if (avatar && !/^(https?:\/\/[^\s"'<>]+|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(avatar)) {
+      throw new Error('La photo de profil doit être une URL http(s) ou une image importée');
     }
 
-    await updateProfile({username, name, gender, showGender, bio, avatar});
+    await updateProfile({username, name, bio, avatar, gender, showGender});
 
     // Redirection vers le profil
     window.location.hash = '#/profile';
@@ -242,8 +343,13 @@ async function handleEditSubmit(event) {
 export async function mount() {
   await loadUserData();
 
-  document.getElementById('input-gender').addEventListener('change', updateShowGenderState);
-  document.getElementById('input-avatar').addEventListener('input', updateAvatarPreview);
+  document.getElementById('input-avatar').addEventListener('input', (e) => {
+    updateAvatarPreview();
+    // Saisie manuelle d'une URL : les filtres ne s'appliquent plus.
+    if (!e.target.value.startsWith('data:image/')) {
+      masquerFiltresAvatar();
+    }
+  });
   handleAvatarFileSelect();
   document.getElementById('edit-profile-form').addEventListener('submit', handleEditSubmit);
   document.getElementById('btn-cancel').addEventListener('click', () => {

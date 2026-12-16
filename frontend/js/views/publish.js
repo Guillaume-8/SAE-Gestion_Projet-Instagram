@@ -2,16 +2,32 @@
  * @fileoverview Vue de création de publication (photo / vidéo).
  */
 
-import { createPost } from '../api.js';
-import { moderateImageFile, preloadModeration } from '../moderation.js';
+import { createPost, getFriends } from '../api.js';
+import { buildFriendsListHtml } from '../friends-list.js';
+import {showToast} from '../toast.js';
+import {addNotification} from '../notification.js';
+import {
+  FILTRES, chargerImage, dessinerFiltre, creerVignette, exporterBlob,
+} from '../filters.js';
+import {
+  analyserImage, preparerModeration, messageModeration,
+} from '../moderation-adaptateur.js';
 
 let selectedFile = null;
 let selectedMediaType = null;
-// Zones repérées par l'analyse, transmises à la création de la publication.
-let selectedDetections = [];
 let mediaPreviewUrl = null;
-// Invalide une analyse en cours si l'utilisateur change de fichier ou de vue.
-let selectionCounter = 0;
+
+/** Pixels de l'image d'origine (sans filtre), base de chaque rendu. */
+let imageOrigine = null;
+/** Canvas d'aperçu de l'image, filtré ou non. */
+let canvasApercu = null;
+/** Filtre actuellement sélectionné ('original' par défaut). */
+let filtreCourant = 'original';
+
+/** Zones repérées par la modération, transmises à la création. */
+let detectionsModeration = [];
+/** Invalide une analyse en cours si l'utilisateur change de fichier. */
+let compteurSelection = 0;
 
 /**
  * Rend le squelette HTML de la vue Publication.
@@ -33,6 +49,8 @@ export function render() {
           <div class="upload-preview hidden" id="upload-preview"></div>
           <input type="file" id="file-input" accept="image/*,video/*" hidden>
         </div>
+
+        <p class="moderation-status" id="publish-moderation" hidden></p>
 
         <button class="btn-change-media hidden" id="btn-change-media">Changer le média</button>
 
@@ -83,19 +101,20 @@ export function render() {
                 </span>
               </label>
             </div>
-          </div>
-
-          <div class="form-field">
-            <label>Filtres et retouche</label>
-            <div class="filters-placeholder" id="filters-placeholder">
-              <span class="filters-info">
-                ✨ Les filtres et retouches photo seront disponibles ici
-                (en cours de développement par Tanguy & Jonathan)
-              </span>
+            <div class="friends-visibility" id="friends-visibility" hidden>
+              <p class="friends-visibility-title">Amis qui pourront voir cette publication :</p>
+              <div id="friends-visibility-list">Chargement...</div>
             </div>
           </div>
 
-          <p class="field-hint" id="publish-moderation" hidden></p>
+          <div class="form-field" id="filters-field" hidden>
+            <label>Filtres</label>
+            <div class="filter-strip" id="filters-strip"></div>
+            <span class="field-hint">
+              Le filtre choisi est appliqué à l'image publiée.
+            </span>
+          </div>
+
           <p class="publish-error" id="publish-error" hidden></p>
 
           <div class="publish-actions">
@@ -111,14 +130,121 @@ export function render() {
 }
 
 /**
- * Gère la sélection d'un fichier (input ou drag & drop). Les images sont
- * analysées avant de pouvoir être publiées ; si quelque chose est repéré, la
- * publication est signalée et masquée jusqu'à l'avis d'un modérateur.
+ * Affiche une image dans un canvas et construit la bande de filtres.
+ *
+ * L'image est redimensionnée (1080 px maximum) avant affichage : les
+ * filtres parcourent les pixels, un clic reste donc instantané.
+ *
+ * @param {File} fichier Image sélectionnée.
+ * @param {HTMLElement} preview Conteneur d'aperçu.
+ * @return {Promise<void>}
+ */
+async function afficherImageAvecFiltres(fichier, preview) {
+  const {canvas, imageData} = await chargerImage(fichier, 1080);
+
+  imageOrigine = imageData;
+  filtreCourant = 'original';
+  canvasApercu = canvas;
+  canvas.id = 'publish-canvas';
+  canvas.className = 'publish-canvas';
+
+  preview.innerHTML = '';
+  preview.appendChild(canvas);
+
+  construireVignettes(imageData);
+  document.getElementById('filters-field').hidden = false;
+}
+
+/**
+ * Construit la bande de vignettes (une par filtre) sous l'aperçu.
+ *
+ * @param {ImageData} origine Pixels de l'image d'origine.
+ * @return {void}
+ */
+function construireVignettes(origine) {
+  const bande = document.getElementById('filters-strip');
+  bande.innerHTML = '';
+
+  FILTRES.forEach((filtre) => {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'filter-thumb' +
+      (filtre.id === 'original' ? ' active' : '');
+    bouton.dataset.filter = filtre.id;
+    bouton.title = filtre.label;
+
+    bouton.appendChild(creerVignette(origine, filtre.id));
+
+    const libelle = document.createElement('span');
+    libelle.className = 'filter-thumb-label';
+    libelle.textContent = filtre.label;
+    bouton.appendChild(libelle);
+
+    bouton.addEventListener('click', () => {
+      filtreCourant = filtre.id;
+      if (canvasApercu && imageOrigine) {
+        dessinerFiltre(canvasApercu, imageOrigine, filtre.id);
+      }
+      bande.querySelectorAll('.filter-thumb').forEach((autre) => {
+        autre.classList.toggle('active', autre === bouton);
+      });
+    });
+
+    bande.appendChild(bouton);
+  });
+}
+
+/**
+ * Analyse l'image en arrière-plan (modération) sans bloquer l'interface.
+ *
+ * Le résultat n'empêche jamais la publication : il l'accompagne (signalement
+ * automatique) et il est affiché sous la zone d'upload.
+ *
+ * @param {File} fichier Image sélectionnée.
+ * @return {void}
+ */
+function analyserEnArrierePlan(fichier) {
+  const statut = document.getElementById('publish-moderation');
+  if (!statut) return;
+
+  const selection = ++compteurSelection;
+  detectionsModeration = [];
+  statut.textContent = '🔍 Analyse de l\u2019image en cours…';
+  statut.hidden = false;
+
+  analyserImage(fichier).then((resultat) => {
+    // L'utilisateur a changé de fichier entre-temps : on ignore ce résultat.
+    if (selection !== compteurSelection) return;
+    detectionsModeration = resultat.detections;
+    statut.textContent = messageModeration(resultat);
+    statut.dataset.etat = resultat.disponible ? 'analyse' : 'indisponible';
+  }).catch(() => {
+    if (selection !== compteurSelection) return;
+    statut.textContent = 'ℹ️ Vérification automatique indisponible : l\u2019envoi reste possible.';
+  });
+}
+
+/**
+ * Masque la bande de filtres (vidéo, ou sélection réinitialisée).
+ * @return {void}
+ */
+function masquerFiltres() {
+  const champ = document.getElementById('filters-field');
+  if (champ) champ.hidden = true;
+  const bande = document.getElementById('filters-strip');
+  if (bande) bande.innerHTML = '';
+  imageOrigine = null;
+  canvasApercu = null;
+  filtreCourant = 'original';
+}
+
+/**
+ * Gère la sélection d'un fichier (input ou drag & drop).
  * @param {File} file Fichier sélectionné.
+ * @return {Promise<void>}
  */
 async function handleFileSelect(file) {
   const errorEl = document.getElementById('publish-error');
-  const statusEl = document.getElementById('publish-moderation');
   const publishBtn = document.getElementById('btn-publish');
   const placeholder = document.getElementById('upload-placeholder');
   const preview = document.getElementById('upload-preview');
@@ -139,55 +265,28 @@ async function handleFileSelect(file) {
     return;
   }
 
-  const selection = ++selectionCounter;
-  const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
-  selectedFile = null;
-  publishBtn.disabled = true;
-
-  let mediaFile = file;
-  if (mediaType === 'image') {
-    statusEl.textContent = "🔍 Analyse de l'image en cours...";
-    statusEl.hidden = false;
-    try {
-      const result = await moderateImageFile(file);
-      if (selection !== selectionCounter) return;
-      mediaFile = result.file;
-      // Les zones repérées suivent jusqu'à la publication : elles déclenchent le
-      // signalement automatique côté API (voir createPost).
-      selectedDetections = result.detections;
-      // Sans WebGL, seule la nudité a pu être analysée : on le dit plutôt que de
-      // laisser croire à une vérification complète.
-      const reserve = result.gestureDetectionAvailable
-        ? ''
-        : ' (gestes non vérifiés : WebGL indisponible)';
-      statusEl.textContent = (result.detections.length > 0
-        ? '⚠️ Votre contenu enfreint peut-être nos règles d\'utilisation. ' +
-          'Vous pouvez le publier, mais il sera vérifié par un modérateur et ne ' +
-          'sera visible que par vous en attendant.'
-        : '✅ Image analysée : rien à signaler') + reserve;
-    } catch (error) {
-      if (selection !== selectionCounter) return;
-      resetMediaSelection();
-      errorEl.textContent = error.message;
-      errorEl.hidden = false;
-      return;
-    }
-  } else {
-    statusEl.hidden = true;
-  }
-
-  selectedFile = mediaFile;
-  selectedMediaType = mediaType;
+  selectedFile = file;
+  selectedMediaType = file.type.startsWith('video/') ? 'video' : 'image';
 
   if (mediaPreviewUrl) {
     URL.revokeObjectURL(mediaPreviewUrl);
   }
-  mediaPreviewUrl = URL.createObjectURL(mediaFile);
+  mediaPreviewUrl = URL.createObjectURL(file);
 
   if (selectedMediaType === 'video') {
     preview.innerHTML = '<video controls src="' + mediaPreviewUrl + '"></video>';
+    masquerFiltres();
   } else {
-    preview.innerHTML = '<img src="' + mediaPreviewUrl + '" alt="Aperçu de la publication">';
+    try {
+      await afficherImageAvecFiltres(file, preview);
+      analyserEnArrierePlan(file);
+    } catch (erreur) {
+      errorEl.textContent = erreur.message ||
+        'Impossible de préparer cette image.';
+      errorEl.hidden = false;
+      resetMediaSelection();
+      return;
+    }
   }
 
   placeholder.classList.add('hidden');
@@ -200,11 +299,8 @@ async function handleFileSelect(file) {
  * Réinitialise la sélection de média.
  */
 function resetMediaSelection() {
-  selectionCounter++;
   selectedFile = null;
   selectedMediaType = null;
-  selectedDetections = [];
-  document.getElementById('publish-moderation').hidden = true;
 
   if (mediaPreviewUrl) {
     URL.revokeObjectURL(mediaPreviewUrl);
@@ -216,32 +312,20 @@ function resetMediaSelection() {
   const changeBtn = document.getElementById('btn-change-media');
   const publishBtn = document.getElementById('btn-publish');
 
+  masquerFiltres();
+  compteurSelection++;
+  detectionsModeration = [];
+  const statutModeration = document.getElementById('publish-moderation');
+  if (statutModeration) {
+    statutModeration.hidden = true;
+    statutModeration.textContent = '';
+    delete statutModeration.dataset.etat;
+  }
   preview.innerHTML = '';
   placeholder.classList.remove('hidden');
   preview.classList.add('hidden');
   changeBtn.classList.add('hidden');
   publishBtn.disabled = true;
-}
-
-/**
- * Affiche une notification toast.
- * @param {string} message Message à afficher.
- * @param {boolean} isError Indique s'il s'agit d'une erreur.
- */
-function showNotification(message, isError = false) {
-  const notif = document.createElement('div');
-  notif.className = 'toast-notification' + (isError ? ' toast-error' : '');
-  notif.textContent = message;
-  document.body.appendChild(notif);
-
-  requestAnimationFrame(() => notif.classList.add('toast-visible'));
-
-  setTimeout(() => {
-    notif.classList.remove('toast-visible');
-    notif.addEventListener('transitionend', () => notif.remove(), {
-      once: true,
-    });
-  }, 3000);
 }
 
 /**
@@ -265,24 +349,25 @@ async function handlePublishSubmit() {
   publishBtn.disabled = true;
   publishBtn.textContent = 'Publication...';
 
-  const signalee = selectedDetections.length > 0;
-
   try {
+    // Image filtrée : on envoie le rendu du canvas, pas le fichier d'origine.
+    let mediaFile = selectedFile;
+    if (selectedMediaType === 'image' && filtreCourant !== 'original' &&
+        canvasApercu) {
+      const blob = await exporterBlob(canvasApercu);
+      mediaFile = new File([blob], 'publication.jpg', {type: 'image/jpeg'});
+    }
+
     await createPost({
-      mediaFile: selectedFile,
+      mediaFile: mediaFile,
       mediaType: selectedMediaType,
       caption: fullCaption,
       visibility: visibility,
-      moderationDetections: selectedDetections,
+      moderationDetections: detectionsModeration,
     });
 
-    showNotification(
-      signalee
-        ? 'Publication envoyée pour vérification : elle n\'est visible que par ' +
-          'vous en attendant la décision d\'un modérateur.'
-        : 'Publication créée avec succès !',
-      signalee,
-    );
+    addNotification('info', 'Votre publication a été mise en ligne');
+    showToast('Publication créée avec succès !', 'success');
 
     document.getElementById('publish-form').reset();
     document.getElementById('char-count').textContent = '0';
@@ -303,6 +388,9 @@ async function handlePublishSubmit() {
  * Monte la vue : installe les event listeners.
  */
 export function mount() {
+  // Chargement des détecteurs en arrière-plan : sans effet visible tant que
+  // l'utilisateur n'a pas choisi d'image.
+  preparerModeration();
   const uploadZone = document.getElementById('upload-zone');
   const fileInput = document.getElementById('file-input');
   const changeBtn = document.getElementById('btn-change-media');
@@ -310,9 +398,6 @@ export function mount() {
   const form = document.getElementById('publish-form');
   const caption = document.getElementById('publish-caption');
   const charCount = document.getElementById('char-count');
-
-  selectionCounter++;
-  preloadModeration().catch(() => {});
 
   uploadZone.addEventListener('click', (e) => {
     if (e.target.closest('#upload-preview')) return;
@@ -360,4 +445,28 @@ export function mount() {
     e.preventDefault();
     handlePublishSubmit();
   });
+
+  // « Amis uniquement » : affiche la liste d'amis sous l'option.
+  const friendsBox = document.getElementById('friends-visibility');
+  const friendsListEl = document.getElementById('friends-visibility-list');
+  let friendsLoaded = false;
+  const syncFriendsVisibility = async () => {
+    const onlyFriends = document.querySelector(
+      'input[name="visibility"]:checked',
+    ).value === 'friends';
+    friendsBox.hidden = !onlyFriends;
+    if (onlyFriends && !friendsLoaded) {
+      friendsLoaded = true;
+      const friends = await getFriends();
+      friendsListEl.innerHTML = buildFriendsListHtml(
+        friends,
+        "Vous n'avez pas encore d'amis : personne ne verra cette publication.",
+      );
+    }
+  };
+  form.querySelectorAll('input[name="visibility"]').forEach((radio) => {
+    radio.addEventListener('change', syncFriendsVisibility);
+  });
+  // Le reset du formulaire (après publication) remet « Public ».
+  form.addEventListener('reset', () => setTimeout(syncFriendsVisibility, 0));
 }

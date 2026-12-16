@@ -13,10 +13,11 @@
 
 /**
  * Génère un avatar SVG inline (initiale colorée) sans dépendance externe.
+ * Exporté : utilisé comme avatar par défaut des profils réels.
  * @param {string} name Nom de l'utilisateur.
  * @return {string} Data URL de l'avatar SVG.
  */
-function makeAvatar(name) {
+export function makeAvatar(name) {
   const colors = [
     '#f97316', '#8b5cf6', '#06b6d4', '#10b981', '#f43f5e',
     '#3b82f6', '#eab308', '#a855f7', '#14b8a6', '#ef4444',
@@ -45,7 +46,7 @@ const ALL_POSTS = [
     id: 1,
     author: 'eren_rt',
     avatar: makeAvatar('eren_rt'),
-    mediaUrl: 'assets/images/posts/post-01.jpg',
+    mediaUrl: '/assets/images/posts/post-01.jpg',
     isVideo: false,
     caption: 'Configuration Apache validée en HTTPS sur le serveur ! #butrt #dev',
     likesCount: 18,
@@ -61,7 +62,7 @@ const ALL_POSTS = [
     id: 2,
     author: 'thomas_rt',
     avatar: makeAvatar('thomas_rt'),
-    mediaUrl: 'assets/images/posts/post-02.jpg',
+    mediaUrl: '/assets/images/posts/post-02.jpg',
     isVideo: false,
     caption: 'Le routeur hash du SPA est finalisé, navigation fluide #sae502 #frontend',
     likesCount: 25,
@@ -76,7 +77,7 @@ const ALL_POSTS = [
     id: 3,
     author: 'guillaume_rt',
     avatar: makeAvatar('guillaume_rt'),
-    mediaUrl: 'assets/images/posts/post-03.jpg',
+    mediaUrl: '/assets/images/posts/post-03.jpg',
     isVideo: false,
     caption: 'Reverse proxy Apache configuré, Node.js répond derrière ! #butrt #apache',
     likesCount: 31,
@@ -89,7 +90,7 @@ const ALL_POSTS = [
     id: 4,
     author: 'mathias_rt',
     avatar: makeAvatar('mathias_rt'),
-    mediaUrl: 'assets/images/posts/post-04.jpg',
+    mediaUrl: '/assets/images/posts/post-04.jpg',
     isVideo: false,
     caption: 'Premiers endpoints Express en place, ça répond vite ! #dev #nodejs',
     likesCount: 44,
@@ -105,7 +106,7 @@ const ALL_POSTS = [
     id: 5,
     author: 'tanguy_rt',
     avatar: makeAvatar('tanguy_rt'),
-    mediaUrl: 'assets/images/posts/post-05.jpg',
+    mediaUrl: '/assets/images/posts/post-05.jpg',
     isVideo: false,
     caption: "Le plan d'adressage IPv6 du labo est enfin prêt #reseau #projet",
     likesCount: 12,
@@ -118,7 +119,7 @@ const ALL_POSTS = [
     id: 6,
     author: 'pierre_rt',
     avatar: makeAvatar('pierre_rt'),
-    mediaUrl: 'assets/images/posts/post-06.jpg',
+    mediaUrl: '/assets/images/posts/post-06.jpg',
     isVideo: false,
     caption: 'Retouche des photos du projet avec les filtres CSS #multimedia #frontend',
     likesCount: 56,
@@ -133,7 +134,7 @@ const ALL_POSTS = [
     id: 7,
     author: 'eren_rt',
     avatar: makeAvatar('eren_rt'),
-    mediaUrl: 'assets/images/posts/post-07.jpg',
+    mediaUrl: '/assets/images/posts/post-07.jpg',
     isVideo: false,
     caption: 'Le menu hamburger est terminé, mode sombre persistant inclus #sae502 #frontend',
     likesCount: 22,
@@ -146,7 +147,7 @@ const ALL_POSTS = [
     id: 8,
     author: 'yanis_rt',
     avatar: makeAvatar('yanis_rt'),
-    mediaUrl: 'assets/images/posts/post-08.jpg',
+    mediaUrl: '/assets/images/posts/post-08.jpg',
     isVideo: false,
     caption: 'Modélisation de la base SQLite, les tables sont créées #butrt #sqlite',
     likesCount: 15,
@@ -161,7 +162,7 @@ const ALL_POSTS = [
     id: 9,
     author: 'enes_rt',
     avatar: makeAvatar('enes_rt'),
-    mediaUrl: 'assets/images/posts/post-09.jpg',
+    mediaUrl: '/assets/images/posts/post-09.jpg',
     isVideo: false,
     caption: 'API REST Node.js branchée sur SQLite, tout répond ! #dev #nodejs',
     likesCount: 38,
@@ -174,7 +175,7 @@ const ALL_POSTS = [
     id: 10,
     author: 'guillaume_rt',
     avatar: makeAvatar('guillaume_rt'),
-    mediaUrl: 'assets/images/posts/post-10.jpg',
+    mediaUrl: '/assets/images/posts/post-10.jpg',
     isVideo: false,
     caption: 'Génération du certificat avec SAN pour localhost #apache #securite',
     likesCount: 27,
@@ -190,7 +191,7 @@ const ALL_POSTS = [
     id: 11,
     author: 'jonathan_rt',
     avatar: makeAvatar('jonathan_rt'),
-    mediaUrl: 'assets/images/posts/post-11.jpg',
+    mediaUrl: '/assets/images/posts/post-11.jpg',
     isVideo: false,
     caption: 'Capture du trafic réseau avec Wireshark en TP #reseau #multimedia',
     likesCount: 19,
@@ -203,7 +204,7 @@ const ALL_POSTS = [
     id: 12,
     author: 'eren_rt',
     avatar: makeAvatar('eren_rt'),
-    mediaUrl: 'assets/images/posts/post-12.jpg',
+    mediaUrl: '/assets/images/posts/post-12.jpg',
     isVideo: false,
     caption: 'Le Dockerfile du back-end build sans warning #sae502 #docker',
     likesCount: 33,
@@ -216,7 +217,7 @@ const ALL_POSTS = [
     id: 13,
     author: 'matheo_rt',
     avatar: makeAvatar('matheo_rt'),
-    mediaUrl: 'assets/images/posts/post-13.jpg',
+    mediaUrl: '/assets/images/posts/post-13.jpg',
     isVideo: false,
     caption: 'Audit de sécurité du site, en-têtes HTTP renforcés #butrt #securite',
     likesCount: 21,
@@ -229,7 +230,7 @@ const ALL_POSTS = [
     id: 14,
     author: 'thomas_rt',
     avatar: makeAvatar('thomas_rt'),
-    mediaUrl: 'assets/images/posts/post-14.jpg',
+    mediaUrl: '/assets/images/posts/post-14.jpg',
     isVideo: false,
     caption: 'Requêtes SQL préparées contre les injections #dev #sqlite',
     likesCount: 17,
@@ -244,7 +245,7 @@ const ALL_POSTS = [
     id: 15,
     author: 'pierre_rt',
     avatar: makeAvatar('pierre_rt'),
-    mediaUrl: 'assets/images/posts/post-15.jpg',
+    mediaUrl: '/assets/images/posts/post-15.jpg',
     isVideo: false,
     caption: 'Fail2ban installé sur le serveur Apache #apache #reseau',
     likesCount: 9,
@@ -257,7 +258,7 @@ const ALL_POSTS = [
     id: 16,
     author: 'tanguy_rt',
     avatar: makeAvatar('tanguy_rt'),
-    mediaUrl: 'assets/images/posts/post-16.jpg',
+    mediaUrl: '/assets/images/posts/post-16.jpg',
     isVideo: false,
     caption: 'Galerie photos responsive en CSS grid #multimedia #frontend #projet',
     likesCount: 29,
@@ -270,7 +271,7 @@ const ALL_POSTS = [
     id: 17,
     author: 'jonathan_rt',
     avatar: makeAvatar('jonathan_rt'),
-    mediaUrl: 'assets/images/posts/post-17.jpg',
+    mediaUrl: '/assets/images/posts/post-17.jpg',
     isVideo: false,
     caption: 'Pipeline CI avec GitHub Actions pour la SAE #sae502 #docker',
     likesCount: 24,
@@ -283,7 +284,7 @@ const ALL_POSTS = [
     id: 18,
     author: 'eren_rt',
     avatar: makeAvatar('eren_rt'),
-    mediaUrl: 'assets/images/posts/post-18.jpg',
+    mediaUrl: '/assets/images/posts/post-18.jpg',
     isVideo: false,
     caption: 'Le mode sombre persiste grâce au localStorage #butrt #frontend',
     likesCount: 26,
@@ -296,7 +297,7 @@ const ALL_POSTS = [
     id: 19,
     author: 'matheo_rt',
     avatar: makeAvatar('matheo_rt'),
-    mediaUrl: 'assets/images/posts/post-19.jpg',
+    mediaUrl: '/assets/images/posts/post-19.jpg',
     isVideo: false,
     caption: 'Conteneurisation complète de la stack, une seule commande ! #dev #docker',
     likesCount: 35,
@@ -311,7 +312,7 @@ const ALL_POSTS = [
     id: 20,
     author: 'mathias_rt',
     avatar: makeAvatar('mathias_rt'),
-    mediaUrl: 'assets/images/posts/post-20.jpg',
+    mediaUrl: '/assets/images/posts/post-20.jpg',
     isVideo: false,
     caption: 'Hachage des mots de passe avec bcrypt côté serveur #nodejs #securite',
     likesCount: 41,
@@ -361,24 +362,15 @@ export const MOCK_USER = {
   id: 1,
   username: 'eren_rt',
   name: 'Eren',
-  gender: 'unspecified',
-  showGender: false,
-  // Un modérateur voit aussi les publications signalées des autres utilisateurs.
-  isModerator: false,
   avatar: makeAvatar('eren_rt'),
   bio: 'Responsable Front-End | BUT R&T 3ème année | SAÉ 5.02',
+  gender: 'male',
+  showGender: true,
   postsCount: EREN_POSTS.length,
   followersCount: 42,
   followingCount: 28,
   posts: EREN_POSTS.map(({id, mediaUrl, isVideo}) => ({id, mediaUrl, isVideo})),
 };
-
-/**
- * Signalements en attente de décision d'un modérateur. Deux origines :
- * `automatic: true` pour la détection d'images (nudité, doigt d'honneur),
- * `automatic: false` pour un signalement fait par un utilisateur.
- */
-export const MOCK_REPORTS = [];
 
 export const MOCK_CONVERSATIONS = [
   {
@@ -429,5 +421,41 @@ export const MOCK_CONVERSATIONS = [
     messages: [
       {id: 1, sender: 'them', text: 'Yanis : Réunion demain à 14h', createdAt: 'Hier 16:00'},
     ],
+  },
+];
+
+/**
+ * Historique d'activité du compte (page Paramètres > Statut du compte).
+ */
+export const MOCK_ACTIVITY = [
+  {id: 1, icon: '📷', text: 'Publication de "Déploiement du serveur Apache validé en HTTPS !"', date: 'Il y a 10 minutes'},
+  {id: 2, icon: '❤️', text: 'Vous avez aimé la publication de tanguy_rt', date: 'Il y a 45 minutes'},
+  {id: 3, icon: '👥', text: 'guillaume_rt a commencé à vous suivre', date: 'Il y a 2 heures'},
+  {id: 4, icon: '💬', text: 'Nouveau commentaire de mathias_rt sur votre publication', date: 'Il y a 3 heures'},
+  {id: 5, icon: '🔐', text: 'Connexion depuis un nouvel appareil', date: 'Hier à 18:42'},
+  {id: 6, icon: '✏️', text: 'Modification de votre biographie', date: 'Il y a 2 jours'},
+];
+
+/**
+ * FAQ du centre d'aide (page Paramètres > Aide).
+ * Doublon volontaire côté settings.js si listes divergent : cette
+ * exportation sert de source unique pour les vues qui en ont besoin.
+ */
+export const MOCK_FAQ = [
+  {
+    question: 'Comment modifier mon profil ?',
+    answer: 'Rendez-vous dans Paramètres > Modifier le profil pour changer votre nom, votre biographie ou votre photo.',
+  },
+  {
+    question: 'Comment fonctionne la confidentialité de mes publications ?',
+    answer: 'Chaque publication peut être définie comme publique ou visible uniquement par vos amis, au moment de la publier.',
+  },
+  {
+    question: 'Comment signaler un contenu inapproprié ?',
+    answer: 'Ouvrez la publication concernée puis cliquez sur le bouton 🚩 Signaler, ou utilisez Paramètres > Aide > Signaler un problème.',
+  },
+  {
+    question: 'Comment supprimer un message envoyé ?',
+    answer: 'Cette fonctionnalité est en cours de développement et sera bientôt disponible dans la messagerie.',
   },
 ];

@@ -24,9 +24,12 @@ const SEARCH_DEBOUNCE_MS = 150;
  * @return {string} Texte échappé.
  */
 function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = String(text);
-  return div.innerHTML;
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -165,7 +168,11 @@ export async function mount() {
           let show = true;
           if (query !== '') {
             if (query.startsWith('#')) {
-              show = caption.split(/\s+/).includes(query);
+              // Hashtags liés en base (Contient_Tag) ou présents dans le texte.
+              const postHashtags = (post.hashtags || [])
+                .map((h) => h.toLowerCase());
+              show = caption.split(/\s+/).includes(query) ||
+                postHashtags.includes(query);
             } else {
               show = post.author.toLowerCase().includes(query) ||
                 caption.includes(query);
@@ -266,6 +273,14 @@ export async function mount() {
     if (pending) {
       sessionStorage.removeItem('explore-pending-filter');
       applyQuery(pending);
+    }
+
+    // Filtre directement dans l'URL (#/explore?tag=#xxx) : liens
+    // cliquables depuis les légendes du fil et les puces hashtags.
+    const queryString = window.location.hash.split('?')[1] || '';
+    const initialTag = new URLSearchParams(queryString).get('tag');
+    if (initialTag) {
+      applyQuery(initialTag);
     }
   } catch (error) {
     grid.innerHTML = '<p class="error-message">Erreur lors du chargement des tendances.</p>';
