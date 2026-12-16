@@ -241,6 +241,17 @@ async function ensureSchema() {
   const migrations = [
     'ALTER TABLE Utilisateur ADD COLUMN IF NOT EXISTS genre VARCHAR(10) DEFAULT NULL',
     'ALTER TABLE Utilisateur ADD COLUMN IF NOT EXISTS afficher_genre TINYINT(1) NOT NULL DEFAULT 0',
+    `CREATE TABLE IF NOT EXISTS Demande_Moderateur (
+       id_demande INT AUTO_INCREMENT PRIMARY KEY,
+       id_utilisateur INT NOT NULL,
+       motivation TEXT NOT NULL,
+       statut VARCHAR(20) NOT NULL DEFAULT 'en_attente',
+       date_demande DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+       date_traitement DATETIME DEFAULT NULL,
+       id_admin INT DEFAULT NULL,
+       FOREIGN KEY (id_utilisateur) REFERENCES Utilisateur (id_utilisateur) ON DELETE CASCADE,
+       FOREIGN KEY (id_admin) REFERENCES Utilisateur (id_utilisateur) ON DELETE SET NULL
+     )`,
   ];
   for (const sql of migrations) {
     try {
@@ -732,6 +743,83 @@ app.put('/api/users/me', authRequired, async (req, res) => {
   } catch (err) {
     console.error('Erreur mise à jour :', err.message);
     res.status(500).json({error: 'Erreur serveur lors de la mise à jour'});
+  }
+});
+
+// ============================================================
+//  DEMANDE POUR DEVENIR MODÉRATEUR
+// ============================================================
+
+const MOTIVATION_MIN = 20;
+const MOTIVATION_MAX = 1000;
+
+/**
+ * GET /api/users/me/moderator-request — rôle de l'utilisateur connecté et
+ * sa dernière demande (null s'il n'en a jamais fait).
+ */
+app.get('/api/users/me/moderator-request', authRequired, async (req, res) => {
+  try {
+    const [[user]] = await db.query(
+      'SELECT role FROM Utilisateur WHERE id_utilisateur = ?',
+      [req.userId],
+    );
+    if (!user) {
+      res.status(404).json({error: 'Utilisateur introuvable'});
+      return;
+    }
+    const [demandes] = await db.query(
+      `SELECT statut, date_demande, date_traitement FROM Demande_Moderateur
+       WHERE id_utilisateur = ? ORDER BY id_demande DESC LIMIT 1`,
+      [req.userId],
+    );
+    res.json({role: user.role || 'user', demande: demandes[0] || null});
+  } catch (err) {
+    console.error('Erreur demande modérateur :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
+  }
+});
+
+/** POST /api/users/me/moderator-request — envoie une demande. */
+app.post('/api/users/me/moderator-request', authRequired, async (req, res) => {
+  try {
+    const motivation = String(req.body?.motivation ?? '').trim();
+    if (motivation.length < MOTIVATION_MIN || motivation.length > MOTIVATION_MAX) {
+      res.status(400).json({
+        error: `La motivation doit faire entre ${MOTIVATION_MIN} et ${MOTIVATION_MAX} caractères.`,
+      });
+      return;
+    }
+
+    const [[user]] = await db.query(
+      'SELECT role FROM Utilisateur WHERE id_utilisateur = ?',
+      [req.userId],
+    );
+    if (!user) {
+      res.status(404).json({error: 'Utilisateur introuvable'});
+      return;
+    }
+    if (user.role === 'moderateur' || user.role === 'admin') {
+      res.status(409).json({error: 'Vous êtes déjà modérateur ou administrateur.'});
+      return;
+    }
+    const [enAttente] = await db.query(
+      `SELECT id_demande FROM Demande_Moderateur
+       WHERE id_utilisateur = ? AND statut = 'en_attente'`,
+      [req.userId],
+    );
+    if (enAttente.length > 0) {
+      res.status(409).json({error: 'Vous avez déjà une demande en attente.'});
+      return;
+    }
+
+    await db.query(
+      'INSERT INTO Demande_Moderateur (id_utilisateur, motivation) VALUES (?, ?)',
+      [req.userId, motivation],
+    );
+    res.status(201).json({success: true});
+  } catch (err) {
+    console.error('Erreur demande modérateur :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
   }
 });
 

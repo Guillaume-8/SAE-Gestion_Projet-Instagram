@@ -21,3 +21,7 @@ Base déjà importée avant l'ajout du genre du profil ? Rien à faire : le
 serveur backend-api ajoute les colonnes `genre` et `afficher_genre` tout
 seul au démarrage. Pour le faire à la main :
    mysql -u root -p PhotoVideo < database/migration-genre-visibilite.sql
+
+Demandes pour devenir modérateur : la table `Demande_Moderateur` est aussi
+créée toute seule au démarrage de backend-api. Pour le faire à la main :
+   mysql -u root -p PhotoVideo < database/migration-demande-moderateur.sql

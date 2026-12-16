@@ -345,4 +345,60 @@ router.put('/user/:id/role', requireAdmin, async (req, res) => {
   }
 });
 
+/** GET /api/admin/moderator-requests — demandes en attente pour devenir modérateur. */
+router.get('/moderator-requests', requireAdmin, async (req, res) => {
+  try {
+    const [demandes] = await db.query(`
+      SELECT d.id_demande, d.motivation, d.date_demande, d.id_utilisateur,
+             u.pseudonyme, u.role, u.nombre_de_signalement, u.nombre_de_bannissement
+      FROM Demande_Moderateur d
+      JOIN Utilisateur u ON u.id_utilisateur = d.id_utilisateur
+      WHERE d.statut = 'en_attente'
+      ORDER BY d.date_demande ASC
+    `);
+    res.json(demandes);
+  } catch (err) {
+    res.status(500).json({error: err.message});
+  }
+});
+
+/**
+ * PUT /api/admin/moderator-requests/:id — accepte ou refuse une demande.
+ * Acceptée : le compte passe modérateur (un admin n'est jamais rétrogradé).
+ */
+router.put('/moderator-requests/:id', requireAdmin, async (req, res) => {
+  try {
+    const {decision} = req.body || {};
+    if (decision !== 'acceptee' && decision !== 'refusee') {
+      res.status(400).json({error: 'Décision invalide'});
+      return;
+    }
+    const [demandes] = await db.query(
+      `SELECT id_utilisateur FROM Demande_Moderateur
+       WHERE id_demande = ? AND statut = 'en_attente'`,
+      [req.params.id],
+    );
+    if (demandes.length === 0) {
+      res.status(404).json({error: 'Demande introuvable ou déjà traitée.'});
+      return;
+    }
+
+    // Rôle d'abord : si la mise à jour échoue, la demande reste en attente.
+    if (decision === 'acceptee') {
+      await db.query(
+        "UPDATE Utilisateur SET role = 'moderateur' WHERE id_utilisateur = ? AND role = 'user'",
+        [demandes[0].id_utilisateur],
+      );
+    }
+    await db.query(
+      `UPDATE Demande_Moderateur SET statut = ?, date_traitement = NOW(), id_admin = ?
+       WHERE id_demande = ?`,
+      [decision, req.admin.id, req.params.id],
+    );
+    res.json({message: decision === 'acceptee' ? 'Demande acceptée.' : 'Demande refusée.'});
+  } catch (err) {
+    res.status(500).json({error: err.message});
+  }
+});
+
 export default router;

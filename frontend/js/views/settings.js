@@ -11,6 +11,8 @@ import {
   sendSuggestion,
   setAccountRestricted,
   deactivateAccount,
+  getMyModeratorRequest,
+  requestModerator,
 } from '../api.js';
 import {showToast} from '../toast.js';
 
@@ -233,6 +235,12 @@ export function render() {
               <button class="settings-subitem" data-settings-action="account-status-deactivate">Désactiver le compte</button>
             </div>
           </div>
+
+          <button class="settings-item" data-settings-action="moderator-request">
+            <span class="settings-icon">🛡️</span>
+            <span class="settings-label">Devenir modérateur</span>
+            <span class="settings-arrow">›</span>
+          </button>
         </section>
 
         <p class="settings-version">LifeInvader v1.0.0 — SAÉ 5.02 BUT R&T</p>
@@ -807,6 +815,83 @@ async function handleAccountDeactivate() {
   }
 }
 
+// ============================================================
+//  DEVENIR MODÉRATEUR
+// ============================================================
+
+/**
+ * Ouvre le formulaire de demande pour devenir modérateur, ou l'état de la
+ * demande déjà envoyée.
+ */
+async function handleModeratorRequest() {
+  const modalBody = openSettingsModal('Devenir modérateur', '<p>Chargement…</p>');
+
+  let etat;
+  try {
+    etat = await getMyModeratorRequest();
+  } catch (error) {
+    modalBody.innerHTML = `<p class="settings-form-feedback error">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+
+  const {role, demande} = etat;
+  if (role === 'moderateur' || role === 'admin') {
+    modalBody.innerHTML = '<p>Vous êtes déjà modérateur ou administrateur.</p>';
+    return;
+  }
+  if (demande?.statut === 'en_attente') {
+    const date = new Date(demande.date_demande).toLocaleDateString('fr-FR');
+    modalBody.innerHTML = `<p>Votre demande du ${date} est en attente de réponse d'un administrateur.</p>`;
+    return;
+  }
+
+  const refus = demande?.statut === 'refusee'
+    ? '<p class="settings-form-feedback error">Votre demande précédente a été refusée. Vous pouvez en envoyer une nouvelle.</p>'
+    : '';
+  modalBody.innerHTML = `
+    <form id="moderator-request-form" class="settings-form">
+      ${refus}
+      <p>Les modérateurs traitent les signalements : ils masquent, suppriment ou restaurent les publications et les commentaires. Votre demande sera étudiée par un administrateur.</p>
+      <div class="form-group">
+        <label for="moderator-motivation">Pourquoi souhaitez-vous devenir modérateur ?</label>
+        <textarea id="moderator-motivation" rows="5" minlength="20" maxlength="1000"
+                  placeholder="Votre motivation (20 caractères minimum)..." required></textarea>
+      </div>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" id="moderator-charter" required>
+          Je m'engage à modérer de façon impartiale et à respecter les conditions d'utilisation.
+        </label>
+      </div>
+      <p class="settings-form-feedback" id="moderator-feedback"></p>
+      <button type="submit" class="btn-primary" id="moderator-submit-btn">Envoyer la demande</button>
+    </form>
+  `;
+
+  const form = modalBody.querySelector('#moderator-request-form');
+  const feedback = modalBody.querySelector('#moderator-feedback');
+  const submitBtn = modalBody.querySelector('#moderator-submit-btn');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Envoi…';
+    feedback.textContent = '';
+    feedback.classList.remove('error');
+
+    try {
+      await requestModerator(modalBody.querySelector('#moderator-motivation').value.trim());
+      showToast('Demande envoyée');
+      closeSettingsModal();
+    } catch (error) {
+      feedback.textContent = error.message || "Impossible d'envoyer la demande.";
+      feedback.classList.add('error');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Envoyer la demande';
+    }
+  });
+}
+
 /**
  * Exécute l'action associée à un item ou sous-item des paramètres.
  * @param {string} action Action demandée.
@@ -871,6 +956,10 @@ function handleSettingsAction(action) {
       break;
     case 'account-status-deactivate':
       handleAccountDeactivate();
+      break;
+
+    case 'moderator-request':
+      handleModeratorRequest();
       break;
   }
 }

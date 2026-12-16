@@ -1446,3 +1446,83 @@ export async function sendMessage(conversationId, text) {
   conv.messages.push(newMessage);
   return Promise.resolve(newMessage);
 }
+
+// ============================================================
+//  DEMANDE POUR DEVENIR MODÉRATEUR
+// ============================================================
+
+/** Demande simulée en mode mock (null : aucune demande). */
+let mockDemandeModerateur = null;
+
+/**
+ * Rôle de l'utilisateur connecté et sa dernière demande pour devenir modérateur.
+ * @return {Promise<{role: string, demande: ?Object}>} demande : {statut,
+ *     date_demande, date_traitement}, ou null s'il n'en a jamais fait.
+ */
+export async function getMyModeratorRequest() {
+  // --- API réelle (MariaDB) : session requise ---
+  if (authToken && (await isRealApiAvailable())) {
+    try {
+      const response = await apiFetch('/users/me/moderator-request', {headers: authHeaders()});
+      if (response.status === 401) {
+        setAuthToken(null); // jeton expiré : repli mock
+      } else if (response.ok) {
+        return await response.json();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Erreur: ${response.status}`);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiUnavailable)) throw error;
+      console.warn('API indisponible — repli mock pour la demande de modérateur');
+      realApiAvailable = false;
+    }
+  }
+
+  // --- Repli mock ---
+  return {role: 'user', demande: mockDemandeModerateur};
+}
+
+/**
+ * Envoie une demande pour devenir modérateur.
+ * @param {string} motivation Motivation (20 à 1000 caractères).
+ * @return {Promise<Object>} Résultat.
+ */
+export async function requestModerator(motivation) {
+  // --- API réelle (MariaDB) : session requise ---
+  if (authToken && (await isRealApiAvailable())) {
+    try {
+      const response = await apiFetch('/users/me/moderator-request', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', ...authHeaders()},
+        body: JSON.stringify({motivation}),
+      });
+      if (response.status === 401) {
+        // Pas de repli mock ici : la demande ne serait pas réellement envoyée.
+        setAuthToken(null);
+        throw new Error('Session expirée : reconnectez-vous puis renvoyez la demande.');
+      } else if (response.ok) {
+        return await response.json();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Erreur: ${response.status}`);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiUnavailable)) throw error;
+      console.warn('API indisponible — repli mock pour la demande de modérateur');
+      realApiAvailable = false;
+    }
+  }
+
+  // --- Repli mock ---
+  if (mockDemandeModerateur?.statut === 'en_attente') {
+    throw new Error('Vous avez déjà une demande en attente.');
+  }
+  mockDemandeModerateur = {
+    statut: 'en_attente',
+    date_demande: new Date().toISOString(),
+    date_traitement: null,
+  };
+  console.info(`[MOCK] Demande pour devenir modérateur : ${motivation}`);
+  return {success: true};
+}
