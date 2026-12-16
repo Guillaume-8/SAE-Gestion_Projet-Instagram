@@ -34,16 +34,31 @@ function escapeHtml(text) {
 }
 
 /**
- * Génère une légende en transformant les hashtags en liens cliquables
- * vers la page Tendances avec le filtre pré-appliqué.
+ * Construit le lien vers le profil d'un utilisateur.
+ * @param {string} username Nom d'utilisateur.
+ * @return {string} Hash de la route du profil.
+ */
+function getProfileHref(username) {
+  return `#/profile?user=${encodeURIComponent(username)}`;
+}
+
+/**
+ * Génère une légende en transformant les hashtags en liens vers la page
+ * Tendances (filtre pré-appliqué) et les mentions en liens vers le profil.
  * @param {string} caption Légende de la publication.
  * @return {string} Légende sécurisée et interactive.
  */
 function createCaptionHtml(caption) {
-  return escapeHtml(caption).replace(
-    /(^|\s)(#[\p{L}\p{N}_]+)/gu,
-    '$1<a class="caption-hashtag" href="#/explore?tag=$2">$2</a>',
-  );
+  return escapeHtml(caption)
+    .replace(
+      /(^|\s)(#[\p{L}\p{N}_]+)/gu,
+      '$1<a class="caption-hashtag" href="#/explore?tag=$2">$2</a>',
+    )
+    .replace(
+      /(^|\s)@([\p{L}\p{N}_.]*[\p{L}\p{N}_])/gu,
+      (match, prefix, username) =>
+        `${prefix}<a class="caption-mention" href="${getProfileHref(username)}">@${username}</a>`,
+    );
 }
 
 /**
@@ -67,7 +82,7 @@ function createCommentElement(comment) {
 
   return `
     <div class="comment-item" data-comment-id="${comment.id}">
-      <span class="comment-author">${escapeHtml(comment.author)}</span>
+      <a class="comment-author" href="${getProfileHref(comment.author)}">${escapeHtml(comment.author)}</a>
       <span class="comment-text">${escapeHtml(comment.text)}</span>
       <span class="comment-actions">
         <button class="btn-comment-like${aime ? ' active' : ''}"
@@ -100,10 +115,10 @@ function createPostElement(post) {
   return `
     <article class="post-card" data-post-id="${post.id}" data-author="${escapeHtml(post.author)}">
       <header class="post-header">
-        <div class="post-user">
+        <a class="post-user" href="${getProfileHref(post.author)}" title="Voir le profil de ${escapeHtml(post.author)}">
           <img src="${escapeHtml(post.avatar || DEFAULT_AVATAR)}" alt="${escapeHtml(post.author)}" class="avatar">
           <span class="username">${escapeHtml(post.author)}</span>
-        </div>
+        </a>
         <button class="btn-report" title="Signaler la publication">Signaler</button>
       </header>
 
@@ -130,7 +145,7 @@ function createPostElement(post) {
       <div class="post-body">
         <div class="post-likes"><span class="like-count">${post.likesCount}</span> J'aime</div>
         <p class="post-caption">
-          <strong>${escapeHtml(post.author)}</strong> ${createCaptionHtml(post.caption)}
+          <a class="post-author-link" href="${getProfileHref(post.author)}"><strong>${escapeHtml(post.author)}</strong></a> ${createCaptionHtml(post.caption)}
         </p>
         <button class="btn-view-comments"${commentsCount === 0 ? ' disabled aria-disabled="true"' : ''}>
           ${commentsLabel(commentsCount)}

@@ -240,6 +240,30 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Liens vers le profil : même apparence que le texte, souligné au survol. */
+.post-user:hover .username,
+.post-author-link:hover,
+a.comment-author:hover,
+.modal-user-link:hover .modal-author {
+  text-decoration: underline;
+}
+
+.post-author-link,
+a.comment-author {
+  color: inherit;
+  text-decoration: none;
+}
+
+.modal-user-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .avatar {

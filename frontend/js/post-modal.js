@@ -27,6 +27,15 @@ function escapeHtml(text) {
 }
 
 /**
+ * Construit le lien vers le profil d'un utilisateur.
+ * @param {string} username Nom d'utilisateur.
+ * @return {string} Hash de la route du profil.
+ */
+function getProfileHref(username) {
+  return `#/profile?user=${encodeURIComponent(username)}`;
+}
+
+/**
  * Libellé du bouton « Enregistrer » selon l'état de la publication.
  * @param {boolean} saved Publication déjà enregistrée.
  * @return {string} Texte du bouton.
@@ -89,8 +98,13 @@ function renderModal(post) {
           
           <div class="post-modal-sidebar">
             <div class="post-modal-header">
-              <img src="${escapeHtml(post.avatar || DEFAULT_AVATAR)}" alt="${escapeHtml(post.author || '')}" class="modal-avatar">
-              <span class="modal-author">${escapeHtml(post.author || '')}</span>
+              ${post.author
+                ? `<a class="modal-user-link" href="${getProfileHref(post.author)}" title="Voir le profil de ${escapeHtml(post.author)}">
+                    <img src="${escapeHtml(post.avatar || DEFAULT_AVATAR)}" alt="${escapeHtml(post.author)}" class="modal-avatar">
+                    <span class="modal-author">${escapeHtml(post.author)}</span>
+                  </a>`
+                : ''
+              }
             </div>
             
             <div class="post-modal-caption">
@@ -100,7 +114,7 @@ function renderModal(post) {
             <div class="post-modal-comments" id="post-modal-comments">
               ${(post.comments || []).map(comment => `
                 <div class="modal-comment" data-comment-id="${comment.id}">
-                  <span class="comment-author">${escapeHtml(comment.author)}</span>
+                  <a class="comment-author" href="${getProfileHref(comment.author)}">${escapeHtml(comment.author)}</a>
                   <span class="comment-text">${escapeHtml(comment.text)}</span>
                   ${commentActionsHtml(comment)}
                 </div>
@@ -179,7 +193,7 @@ function renderModal(post) {
       if (commentsContainer) {
         commentsContainer.innerHTML = (post.comments || []).map(comment => `
           <div class="modal-comment" data-comment-id="${comment.id}">
-            <span class="comment-author">${escapeHtml(comment.author)}</span>
+            <a class="comment-author" href="${getProfileHref(comment.author)}">${escapeHtml(comment.author)}</a>
             <span class="comment-text">${escapeHtml(comment.text)}</span>
             ${commentActionsHtml(comment)}
           </div>
@@ -203,6 +217,19 @@ function renderModal(post) {
   
   // Fermer au clavier (Escape)
   document.addEventListener('keydown', handleEscapeKey);
+
+  // Fermer lors d'un changement de page (ex. clic sur un profil) :
+  // le modal est attaché au <body> et survivrait sinon au changement de vue.
+  window.addEventListener('hashchange', closePostModal);
+
+  // Un lien vers la page déjà affichée (ex. le nom de l'auteur quand on est
+  // sur son profil) ne change pas le hash : sans ça, le modal resterait ouvert.
+  overlay.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#/"]');
+    if (link && link.getAttribute('href') === window.location.hash) {
+      closePostModal();
+    }
+  });
   
   // Event listeners pour les boutons d'actions
   document.getElementById('post-modal-content').addEventListener('click', async (e) => {
@@ -406,6 +433,7 @@ export function closePostModal() {
     modal.remove();
     // Nettoyer l'écouteur de clavier
     document.removeEventListener('keydown', handleEscapeKey);
+    window.removeEventListener('hashchange', closePostModal);
   }
 }
 
