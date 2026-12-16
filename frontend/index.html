@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LifeInvader - BUT R&T</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Appliquer le thème sauvegardé avant le rendu (évite le flash blanc)
+    const savedTheme = localStorage.getItem('instaclone-theme');
+    if (savedTheme) {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+  </script>
+  <!-- Client Socket.io pour la messagerie temps réel.
+       Si le backend Node.js n'est pas lancé, le script ne charge pas
+       et la messagerie bascule automatiquement en mode mock. -->
+  <script defer src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <header class="app-header" id="app-header">
+    <div class="header-container">
+      <a href="#/feed" class="logo">LifeInvader</a>
+      <div class="header-right">
+        <nav class="nav-menu">
+          <a href="#/feed" class="btn-nav" data-route="feed">Fil d'actualité</a>
+          <a href="#/friends" class="btn-nav" data-route="friends" title="Amis">👥</a>
+          <a href="#/notif" class="btn-nav btn-nav-notif" data-route="notif"
+             title="Notifications" aria-label="Notifications">
+            <span class="notif-bell" aria-hidden="true">🔔</span>
+            <span class="notif-badge" id="notif-badge" style="display: none;">0</span>
+          </a>
+          <a href="#/search" class="btn-nav btn-nav-icon" data-route="search" title="Rechercher">🔍</a>
+          <a href="#/explore" class="btn-nav" data-route="explore">Tendances</a>
+          <a href="#/publish" class="btn-nav" data-route="publish">Publier</a>
+          <a href="#/messages" class="btn-nav" data-route="messages">Messages</a>
+          <a href="#/profile" class="btn-nav" data-route="profile">Profil</a>
+        </nav>
+
+        <button class="btn-hamburger" id="btn-hamburger" title="Menu" aria-label="Menu">
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-view" class="app-view"></main>
+
+  <script type="module" src="js/menu.js"></script>
+  <script type="module" src="js/router.js"></script>
+</body>
+</html>
