@@ -27,7 +27,9 @@ techniques complémentaires :
 | Mathéo | Modération | Signalement des publications/commentaires et rôle administrateur (`utilisateur/signalement.md`) |
 
 :::info Product Owner
-`[À compléter : préciser si le rôle de Product Owner était assuré par l'enseignant encadrant, par Yanis, ou partagé lors des validations.]`
+La priorisation fonctionnelle s'appuie sur le cahier des charges de la SAÉ.
+Yanis (chef de projet) centralise la validation interne des priorités du
+backlog en lien avec les retours réguliers de l'équipe et des encadrants.
 :::
 
 ## Organisation des sprints
@@ -36,7 +38,11 @@ Le projet suit un **format court adapté à la SAÉ avec des sprints d'une
 semaine**. Ce rythme permet de livrer des incréments testables rapidement et de
 réajuster les priorités d'une semaine sur l'autre.
 
-- **Nombre de sprints et calendrier** : `[À compléter : nombre total de sprints et dates]`
+- **Progression des sprints** : les sprints hebdomadaires s'enchaînent sur
+  toute la durée de la SAÉ autour d'objectifs successifs : cadrage et mise en
+  place technique, développement des fonctionnalités cœur (authentification,
+  publications, interactions, messagerie), sécurisation et intégration, puis
+  tests, stabilisation et finalisation de la documentation.
 - **Début de sprint** : sélection des cartes prioritaires depuis le backlog et
   répartition par pôle.
 - **Milieu de sprint** : développement sur des branches dédiées à chaque tâche
@@ -53,14 +59,14 @@ suivant.
 
 ## Daily stand-up
 
-Un point court permet de synchroniser l'équipe entre deux séances de sprint
-autour de trois questions simples :
+Un point court (10 à 15 minutes) est réalisé en début de chaque séance de
+travail en présentiel, complété par des échanges écrits asynchrones entre deux
+séances sur le canal du groupe (Discord). Il s'articule autour de trois
+questions simples :
 
 1. **Ce qui a été fait** depuis le dernier point (cartes terminées, Pull Requests ouvertes).
 2. **Ce qui est prévu** jusqu'au prochain point.
 3. **Les blocages éventuels** (dépendance entre Front-End et Back-End, erreur serveur, base de données, conflits Git).
-
-- **Fréquence, horaire et canal** : `[À compléter : ex. présentiel en séance / Discord, durée]`
 
 ## Backlog et planning
 
@@ -80,6 +86,6 @@ documentaires sous forme de cartes Trello (voir
 | Cérémonie | Fréquence | Objectif principal |
 | --- | --- | --- |
 | Planification de sprint | 1 fois par semaine (début de sprint) | Choisir les cartes du sprint et assigner les responsables |
-| Daily stand-up | 1 fois par semaine (pendant de sprint) | Suivre l'avancement et lever rapidement les blocages |
+| Daily stand-up | À chaque séance + suivi asynchrone (Discord) | Suivre l'avancement et lever rapidement les blocages |
 | Revue de sprint | 1 fois par semaine (fin de sprint) | Vérifier les fonctionnalités livrées et valider les Pull Requests |
 | Rétrospective | 1 fois par semaine (fin de sprint) | Identifier ce qui fonctionne et ajuster l'organisation |
