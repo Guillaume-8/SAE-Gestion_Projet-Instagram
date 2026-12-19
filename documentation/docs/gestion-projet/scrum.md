@@ -80,6 +80,6 @@ documentaires sous forme de cartes Trello (voir
 | Cérémonie | Fréquence | Objectif principal |
 | --- | --- | --- |
 | Planification de sprint | 1 fois par semaine (début de sprint) | Choisir les cartes du sprint et assigner les responsables |
-| Daily stand-up | `[À compléter]` | Suivre l'avancement et lever rapidement les blocages |
+| Daily stand-up | 1 fois par semaine (pendant de sprint) | Suivre l'avancement et lever rapidement les blocages |
 | Revue de sprint | 1 fois par semaine (fin de sprint) | Vérifier les fonctionnalités livrées et valider les Pull Requests |
 | Rétrospective | 1 fois par semaine (fin de sprint) | Identifier ce qui fonctionne et ajuster l'organisation |
