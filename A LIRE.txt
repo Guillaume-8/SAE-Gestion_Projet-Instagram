@@ -1,31 +1,36 @@
 Salut l'équipe !
 
-Ma partie "Administration et Modération" est terminée et testée (fichiers admin.html, adminRoutes.js, admin.test.js).
-Pour que mon code s'intègre parfaitement au vôtre sans faire crasher le projet global, voici les 4 modifications exactes à faire de votre côté :
+Ma partie "Administration et Modération" est terminée, corrigée et testée.
+Fichiers fournis :
+- admin.html : interface de modération (/admin)
+- adminRoutes.js : API REST (/api/admin)
+- admin.test.js : tests unitaires (Jest + Supertest)
 
-1. CORRECTION DU SCRIPT SQL (CRITIQUE) :
-Dans le script de création de la BDD, vous avez utilisé la syntaxe MySQL (`AUTO_INCREMENT`). Mais comme notre serveur Node.js est configuré pour SQLite (dans bdd.js), le code va planter.
--> ACTION : Remplacez absolument tous les `AUTO_INCREMENT` par `AUTOINCREMENT` (sans le tiret du bas) dans la création des tables.
+Étapes d'intégration dans main :
 
-2. AJOUTS DES COLONNES DANS LA BDD :
-Ma partie gère la sécurité (middleware admin), le masquage automatique et la suppression logique (soft-delete). 
--> ACTION : Ajoutez ces colonnes dans votre script SQL :
-- Dans la table `Utilisateur` : Ajoutez -> `role VARCHAR(20) DEFAULT 'user',`
-- Dans la table `Publication` : Ajoutez -> `is_hidden BOOLEAN DEFAULT 0,` et `is_deleted BOOLEAN DEFAULT 0,`
+1. CONNEXION À LA VRAIE BDD (adminRoutes.js)
+Vérifiez la ligne 3 de adminRoutes.js :
+  const { getDb } = require('./bdd');
+Adaptez le chemin vers votre vrai module de connexion SQLite si besoin.
+Le code utilise vos colonnes (est_cacher, est_supprimer, nombre_de_bannissement, id_bannissement, est_automatique, role) et détecte automatiquement url_photo/url_video ou nom_fichier_photo/nom_fichier_video.
 
-3. INTÉGRATION DANS LE SERVEUR (index.js) :
-Pour que mes routes et mon tableau de bord soient accessibles, il faut les lier au serveur principal.
--> ACTION : Dans le fichier `index.js`, ajoutez ces lignes juste après vos `app.use(...)` (vers la ligne 19) :
+2. BRANCHEMENT DANS LE SERVEUR (index.js)
+Assurez-vous que `app.use(express.json());` est activé, puis ajoutez :
 
-const adminRoutes = require('./adminRoutes.js');
-app.use('/api/admin', adminRoutes);
-app.get('/admin', (req, res) => {
-    res.sendFile(__dirname + '/admin.html');
-});
+  const adminRoutes = require('./adminRoutes.js');
+  app.use('/api/admin', adminRoutes);
+  app.get('/admin', (req, res) => {
+      res.sendFile(__dirname + '/admin.html');
+  });
 
-4. INSTALLATION DES OUTILS DE TEST :
-Le professeur exige un Test Runner. J'ai rédigé le fichier admin.test.js.
--> ACTION : Le responsable de l'environnement (celui qui a le package.json sur le main) doit taper cette commande dans son terminal pour que les tests fonctionnent chez tout le monde :
-npm install --save-dev jest supertest
+3. BRANCHEMENT SUR L'AUTHENTIFICATION (SÉCURITÉ)
+Pour pouvoir tester en local, adminRoutes.js lit `req.user?.role` puis les headers `x-user-role` / `x-user-id` (par défaut : 'user', donc 403 sans droits).
+Avant la mise en prod :
+- Placez votre middleware d'authentification devant `/api/admin` pour remplir `req.user` (`id_utilisateur`, `role`).
+- Retirez le fallback sur `req.headers['x-user-role']` et `req.headers['x-user-id']` dans adminRoutes.js, ainsi que le switch de simulation en haut de admin.html.
 
-Merci ! N'hésitez pas si vous avez des questions sur l'utilisation du panel (accessible via localhost:3000/admin).
+4. TESTS UNITAIRES
+Si Jest/Supertest ne sont pas encore dans le package.json global :
+  npm install --save-dev jest supertest
+Pour lancer les tests de la partie admin :
+  npx jest admin.test.js
