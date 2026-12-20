@@ -1,3 +1,20 @@
-test-server.js
-uploads/
+# Dépendances
 node_modules/
+
+# Médias générés par les utilisateurs (messagerie) — jamais versionnés
+backend-messagerie/uploads/*
+!backend-messagerie/uploads/.gitkeep
+
+# Certificats et secrets locaux
+certs/
+.env
+
+# Divers
+*.log
+.DS_Store
+*:Zone.Identifier
+backend-api/package-lock.json
+backend-messagerie/package-lock.json
+package-lock.json
+package.json
+backend-messagerie/database_lifeinvader.db
