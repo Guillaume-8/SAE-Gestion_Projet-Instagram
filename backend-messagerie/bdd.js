@@ -8,7 +8,7 @@ let db = null;
 async function getDb() {
   if (!db) {
     db = await open({
-      filename: './database_lifeinvader.db', // Remplace par le nom/chemin de ton fichier .sqlite
+      filename: process.env.DB_FILE || './database_lifeinvader.db', // Surchargeable (Docker : /app/data/...)
       driver: sqlite3.Database
     });
     // Active la prise en compte des clés étrangères
