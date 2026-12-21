@@ -9,6 +9,121 @@ sidebar_position: 8
 
 
 
+Tests sur le front-end (campagnes du rapport de tests LifeInvader) :
+
+# Tests fonctionnels du front-end — campagnes T1 à T12
+
+Cette page présente les campagnes de tests réalisées sur la partie front-end, du premier écran statique jusqu'aux fonctionnalités actuelles (publications, filtres, profil, amis, messagerie temps réel, modération). Les tests ont été menés sous WSL (Ubuntu), avec Apache en frontal (port 443), l'API publications (Node, port 3001), la messagerie (Node, port 3000) et MariaDB.
+
+## Démarrage des services (T1)
+
+Les quatre services démarrent et se parlent : MariaDB, l'API publications (3001), la messagerie (3000) et Apache. La page de connexion s'affiche sans erreur 502 dans les journaux Apache. Fonctionnel.
+
+![Terminaux : MariaDB, API 3001 et messagerie 3000 démarrés](./images/services_terminaux.png)
+
+## Inscription et connexion (T2)
+
+Inscription avec les quatre champs (nom complet, nom d'utilisateur, email, mot de passe de 6 caractères minimum), puis redirection vers le fil. La connexion fonctionne par pseudo ou par email, et un mot de passe erroné affiche le message « Identifiants incorrects ». Fonctionnel.
+
+![Formulaire d'inscription](./images/inscription_formulaire.png)
+
+![Profil créé après inscription](./images/inscription_profil_cree.png)
+
+![Message « Identifiants incorrects »](./images/connexion_identifiants_incorrects.png)
+
+## Fil d'actualité et affichage des médias (T3)
+
+Les six publications de démonstration affichent leur image (servie par `/api/users/media/<uuid>.<ext>`), et la grille « Publications » du profil ne contient aucune icône cassée. Les compteurs de likes sont visibles. Fonctionnel.
+
+![Fil avec les publications et leurs images](./images/fil_publications_images.png)
+
+![Profil : section Publications sans image manquante](./images/profil_publications_grille.png)
+
+## Publication d'une photo avec filtre (T4)
+
+Après le glisser-déposer d'une photo, l'aperçu et la bande de 8 vignettes (Original + 7 filtres) s'affichent. Le filtre choisi est appliqué définitivement (image redimensionnée à 1080 px), le hashtag de la légende est détecté et la visibilité choisie est enregistrée. Fonctionnel.
+
+![Aperçu et vignettes de filtres](./images/publication_filtres_apercu.png)
+
+![Publication visible dans le fil avec le filtre appliqué](./images/publication_filtre_fil.png)
+
+## Publication d'une vidéo (T5)
+
+Pour un fichier MP4 ou WebM, la bande de filtres est masquée et l'aperçu devient un lecteur. La vidéo est envoyée sans réencodage et se lit depuis le fil avec les contrôles natifs. Fonctionnel.
+
+![Publication d'une vidéo, pas de bande de filtres](./images/publication_video.png)
+
+## Interactions sur une publication (T6)
+
+Like et dislike sont exclusifs, le commentaire s'affiche, la republication est unique (le bouton disparaît ensuite) et le signalement est enregistré avec le statut « En attente ». Fonctionnel (limite : le like d'un commentaire n'est pas persisté, voir la synthèse plus bas).
+
+![Boutons like / dislike et compteurs](./images/interaction_like_dislike.png)
+
+![Menu de motifs de signalement](./images/signalement_motifs.png)
+
+## Édition du profil (T7)
+
+Les champs sont préremplis, la photo de profil propose les vignettes de filtres pour l'avatar (512 px enregistré avec le filtre). Un pseudo déjà utilisé renvoie 409 et un pseudo de plus de 50 caractères renvoie 400, avec des messages d'erreur explicites. Fonctionnel.
+
+![Formulaire d'édition avec filtres d'avatar](./images/edition_profil_filtres_avatar.png)
+
+![Profil après enregistrement : avatar filtré et genre](./images/edition_profil_resultat.png)
+
+## Gestion des amis (T8)
+
+La liste d'amis et les suggestions s'affichent, le compteur « amis » est calculé sur la table Ami (statut « accepte », dans les deux sens). Une demande en attente (JojoSteelBall) n'est pas comptée. Fonctionnel.
+
+![Amis et suggestions](./images/amis_suggestions.png)
+
+![Profil avec le compteur d'amis](./images/amis_compteur.png)
+
+## Messagerie : réactions, modification et groupes (T9)
+
+Le temps réel et l'envoi de fichiers sont présentés dans la section Tests fonctionnels de la messagerie. Ici : les réactions, la modification et la suppression d'un de ses messages fonctionnent, et le panneau de détails permet de renommer une conversation de groupe. L'enregistrement vocal nécessite HTTPS. Fonctionnel.
+
+![Réactions et message modifié](./images/messagerie_reactions_modification.png)
+
+![Panneau de détails et renommage du groupe](./images/messagerie_details_groupe.png)
+
+## Modération des images (T10)
+
+Sur « Publier », la ligne de statut sous la zone d'upload indique « Image analysée », ou un avertissement si un contenu est repéré. Sans le modèle (`frontend/models/nudenet-320n.onnx`), le statut affiche « Vérification automatique indisponible » et l'envoi reste possible : l'analyse ne bloque jamais l'envoi. Un contenu repéré déclenche un signalement automatique (publication) ou une pixellisation (avatar, messagerie). Fonctionnel.
+
+![Ligne de statut sous la zone d'upload](./images/moderation_statut_upload.png)
+
+## Sécurité des uploads (T11)
+
+Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'extension `.php` est refusé (400/500) : aucun exécutable n'est déposé dans les dossiers uploads. Fonctionnel.
+
+![Fichiers nommés en UUID dans uploads/](./images/uploads_uuid.png)
+
+![Réponse d'erreur pour un fichier .php](./images/uploads_refus_php.png)
+
+## Interface d'administration et modération (T12)
+
+L'accès au panneau d'administration est filtré par le rôle : 401 sans jeton, 403 pour un compte simple (l'entrée « Administration » est absente du menu et `/api/admin/reports` répond 403). Connecté avec le compte administrateur, le panneau affiche « Mode Administrateur » avec le rôle en lecture seule. L'onglet « En attente » regroupe les signalements par publication ou par commentaire avec leur compteur, « Voir le post d'origine » affiche le texte et l'image (servie par `/api/users/media/`), et « Suppr. Post » supprime la publication : elle disparaît du fil et est marquée « Traité (Supprimé) » dans l'historique. Un commentaire signalé depuis le fil apparaît dans le panneau avec le bouton « Suppr. Com ». Fonctionnel.
+
+![Signalements en attente dans le panneau d'administration](./images/admin_signalements_attente.png)
+
+![Onglet comptes : rôles et bannissements](./images/admin_onglet_comptes.png)
+
+## Synthèse des résultats
+
+| Campagne | Statut | Remarque |
+| --- | --- | --- |
+| T1 — Démarrage | OK | Quatre services, aucun 502 |
+| T2 — Inscription / connexion | OK | Pseudo ou email acceptés |
+| T3 — Fil et médias | OK | Six images servies par l'API |
+| T4 — Publication photo | OK | Filtre appliqué avant envoi |
+| T5 — Publication vidéo | OK | Pas de filtres sur vidéo |
+| T6 — Interactions | LIMITE | Like de commentaire non persisté |
+| T7 — Édition du profil | OK | Validations serveur actives |
+| T8 — Amis | OK | Calcul sur la table Ami |
+| T9 — Messagerie | OK | Temps réel + médias |
+| T10 — Modération | OK | `frontend/models/nudenet-320n.onnx` |
+| T11 — Uploads | OK | UUID + refus .php |
+| T12 — Administration | OK | Rôles vérifiés par jeton, actions répercutées dans le fil |
+
 Tests sur la messagerie:
 
 
@@ -191,121 +306,6 @@ Le genre « Homme » s'affiche sous le nom d'utilisateur. Si la case n'est pas c
 
 ![Genre affiché sur le profil](./images/genre_resultat.png)
 
-Tests sur le front-end (campagnes du rapport de tests LifeInvader) :
-
-# Tests fonctionnels du front-end — campagnes T1 à T12
-
-Cette page présente les campagnes de tests réalisées sur la partie front-end, du premier écran statique jusqu'aux fonctionnalités actuelles (publications, filtres, profil, amis, messagerie temps réel, modération). Les tests ont été menés sous WSL (Ubuntu), avec Apache en frontal (port 443), l'API publications (Node, port 3001), la messagerie (Node, port 3000) et MariaDB.
-
-## Démarrage des services (T1)
-
-Les quatre services démarrent et se parlent : MariaDB, l'API publications (3001), la messagerie (3000) et Apache. La page de connexion s'affiche sans erreur 502 dans les journaux Apache. Fonctionnel.
-
-![Terminaux : MariaDB, API 3001 et messagerie 3000 démarrés](./images/services_terminaux.png)
-
-## Inscription et connexion (T2)
-
-Inscription avec les quatre champs (nom complet, nom d'utilisateur, email, mot de passe de 6 caractères minimum), puis redirection vers le fil. La connexion fonctionne par pseudo ou par email, et un mot de passe erroné affiche le message « Identifiants incorrects ». Fonctionnel.
-
-![Formulaire d'inscription](./images/inscription_formulaire.png)
-
-![Profil créé après inscription](./images/inscription_profil_cree.png)
-
-![Message « Identifiants incorrects »](./images/connexion_identifiants_incorrects.png)
-
-## Fil d'actualité et affichage des médias (T3)
-
-Les six publications de démonstration affichent leur image (servie par `/api/users/media/<uuid>.<ext>`), et la grille « Publications » du profil ne contient aucune icône cassée. Les compteurs de likes sont visibles. Fonctionnel.
-
-![Fil avec les publications et leurs images](./images/fil_publications_images.png)
-
-![Profil : section Publications sans image manquante](./images/profil_publications_grille.png)
-
-## Publication d'une photo avec filtre (T4)
-
-Après le glisser-déposer d'une photo, l'aperçu et la bande de 8 vignettes (Original + 7 filtres) s'affichent. Le filtre choisi est appliqué définitivement (image redimensionnée à 1080 px), le hashtag de la légende est détecté et la visibilité choisie est enregistrée. Fonctionnel.
-
-![Aperçu et vignettes de filtres](./images/publication_filtres_apercu.png)
-
-![Publication visible dans le fil avec le filtre appliqué](./images/publication_filtre_fil.png)
-
-## Publication d'une vidéo (T5)
-
-Pour un fichier MP4 ou WebM, la bande de filtres est masquée et l'aperçu devient un lecteur. La vidéo est envoyée sans réencodage et se lit depuis le fil avec les contrôles natifs. Fonctionnel.
-
-![Publication d'une vidéo, pas de bande de filtres](./images/publication_video.png)
-
-## Interactions sur une publication (T6)
-
-Like et dislike sont exclusifs, le commentaire s'affiche, la republication est unique (le bouton disparaît ensuite) et le signalement est enregistré avec le statut « En attente ». Fonctionnel (limite : le like d'un commentaire n'est pas persisté, voir la synthèse plus bas).
-
-![Boutons like / dislike et compteurs](./images/interaction_like_dislike.png)
-
-![Menu de motifs de signalement](./images/signalement_motifs.png)
-
-## Édition du profil (T7)
-
-Les champs sont préremplis, la photo de profil propose les vignettes de filtres pour l'avatar (512 px enregistré avec le filtre). Un pseudo déjà utilisé renvoie 409 et un pseudo de plus de 50 caractères renvoie 400, avec des messages d'erreur explicites. Fonctionnel.
-
-![Formulaire d'édition avec filtres d'avatar](./images/edition_profil_filtres_avatar.png)
-
-![Profil après enregistrement : avatar filtré et genre](./images/edition_profil_resultat.png)
-
-## Gestion des amis (T8)
-
-La liste d'amis et les suggestions s'affichent, le compteur « amis » est calculé sur la table Ami (statut « accepte », dans les deux sens). Une demande en attente (JojoSteelBall) n'est pas comptée. Fonctionnel.
-
-![Amis et suggestions](./images/amis_suggestions.png)
-
-![Profil avec le compteur d'amis](./images/amis_compteur.png)
-
-## Messagerie : réactions, modification et groupes (T9)
-
-Le temps réel et l'envoi de fichiers sont présentés dans la section Tests fonctionnels de la messagerie. Ici : les réactions, la modification et la suppression d'un de ses messages fonctionnent, et le panneau de détails permet de renommer une conversation de groupe. L'enregistrement vocal nécessite HTTPS. Fonctionnel.
-
-![Réactions et message modifié](./images/messagerie_reactions_modification.png)
-
-![Panneau de détails et renommage du groupe](./images/messagerie_details_groupe.png)
-
-## Modération des images (T10)
-
-Sur « Publier », la ligne de statut sous la zone d'upload indique « Image analysée », ou un avertissement si un contenu est repéré. Sans le modèle (`frontend/models/nudenet-320n.onnx`), le statut affiche « Vérification automatique indisponible » et l'envoi reste possible : l'analyse ne bloque jamais l'envoi. Un contenu repéré déclenche un signalement automatique (publication) ou une pixellisation (avatar, messagerie). Fonctionnel.
-
-![Ligne de statut sous la zone d'upload](./images/moderation_statut_upload.png)
-
-## Sécurité des uploads (T11)
-
-Les fichiers envoyés sont nommés avec un UUID + extension, et un envoi avec l'extension `.php` est refusé (400/500) : aucun exécutable n'est déposé dans les dossiers uploads. Fonctionnel.
-
-![Fichiers nommés en UUID dans uploads/](./images/uploads_uuid.png)
-
-![Réponse d'erreur pour un fichier .php](./images/uploads_refus_php.png)
-
-## Interface d'administration et modération (T12)
-
-L'accès au panneau d'administration est filtré par le rôle : 401 sans jeton, 403 pour un compte simple (l'entrée « Administration » est absente du menu et `/api/admin/reports` répond 403). Connecté avec le compte administrateur, le panneau affiche « Mode Administrateur » avec le rôle en lecture seule. L'onglet « En attente » regroupe les signalements par publication ou par commentaire avec leur compteur, « Voir le post d'origine » affiche le texte et l'image (servie par `/api/users/media/`), et « Suppr. Post » supprime la publication : elle disparaît du fil et est marquée « Traité (Supprimé) » dans l'historique. Un commentaire signalé depuis le fil apparaît dans le panneau avec le bouton « Suppr. Com ». Fonctionnel.
-
-![Signalements en attente dans le panneau d'administration](./images/admin_signalements_attente.png)
-
-![Onglet comptes : rôles et bannissements](./images/admin_onglet_comptes.png)
-
-## Synthèse des résultats
-
-| Campagne | Statut | Remarque |
-| --- | --- | --- |
-| T1 — Démarrage | OK | Quatre services, aucun 502 |
-| T2 — Inscription / connexion | OK | Pseudo ou email acceptés |
-| T3 — Fil et médias | OK | Six images servies par l'API |
-| T4 — Publication photo | OK | Filtre appliqué avant envoi |
-| T5 — Publication vidéo | OK | Pas de filtres sur vidéo |
-| T6 — Interactions | LIMITE | Like de commentaire non persisté |
-| T7 — Édition du profil | OK | Validations serveur actives |
-| T8 — Amis | OK | Calcul sur la table Ami |
-| T9 — Messagerie | OK | Temps réel + médias |
-| T10 — Modération | OK | `frontend/models/nudenet-320n.onnx` |
-| T11 — Uploads | OK | UUID + refus .php |
-| T12 — Administration | OK | Rôles vérifiés par jeton, actions répercutées dans le fil |
-
 Tests sur la base de données :
 
 # Tests fonctionnels de la base de données
@@ -329,3 +329,76 @@ La liste des tables confirme que tout le schéma a été créé dans MariaDB : c
 Capture du terminal MariaDB, connecté à la base `PhotoVideo` : la commande `SHOW TABLES;` confirme la présence des 18 tables du schéma (Ami, Appartient_Groupe, Bannissement, Commentaire, Groupe, Hashtag, Like_Publication, Message, Notification, Publication, Signalement, Utilisateur…). Fonctionnel.
 
 ![Capture d'écran de MariaDB : SHOW TABLES](./images/db_show_tables.png)
+Tests sur la base de donnees (requetes SQL) :
+
+# Tests de la base de donnees — requetes SQL photo-video et signalement
+
+Cette page presente les captures des resultats obtenus directement dans le terminal MariaDB pour les principales requetes SQL du projet : fil d'actualite, interactions, hashtags, amis et messagerie, puis moderation (signalements, masquage, suppression, bannissements). Chaque requete est executee dans MariaDB et son resultat affiche. Fonctionnel.
+
+## Fil d'actualite global
+
+La requete selectionne les publications publiques (`est_public = 1`), non masquees (`est_cacher = 0`) et non supprimees (`est_supprimer = 0`), jointes a leur auteur, triees de la plus recente a la plus ancienne : c'est le fil d'actualite global. Fonctionnel.
+
+![Fil d'actualite global dans MariaDB](./images/bdd_fil_global.png)
+
+## Publications et reposts d'un utilisateur
+
+Une `UNION ALL` entre la table Publication et la table Repartager recupere, pour un `id_utilisateur` donne, ses publications et ses repartages avec la date d'action et le type d'action, tries par date decroissante. Fonctionnel.
+
+![Publications et reposts d'un utilisateur](./images/bdd_fil_utilisateur.png)
+
+## Interactions : likes, dislikes et commentaires
+
+L'ajout d'un like est une transaction (`BEGIN` ... `COMMIT`) : insertion dans `Like_Publication` (`est_un_like = 1`) puis mise a jour du compteur `nombre_like` dans Publication. Le retrait supprime la ligne et decremente le compteur, le dislike est exclusif du like. Fonctionnel.
+
+![Ajout d'un like](./images/bdd_like_ajout.png)
+
+![Retrait d'un like](./images/bdd_like_retrait.png)
+
+![Transaction : insertion du like](./images/bdd_like_transaction_inserer.png)
+
+![Transaction : annulation (rollback)](./images/bdd_like_transaction_annuler.png)
+
+![Transaction : validation (commit) et compteurs](./images/bdd_like_commit.png)
+
+![Resultat des interactions like / dislike](./images/bdd_interactions_resultat.png)
+
+![Resultat final : dislike exclusif du like](./images/bdd_dislike_resultat_final.png)
+
+## Hashtags
+
+La requete `INSERT INTO Contient_Tag` associe un hashtag existant a une publication, et la recherche dans le fil joint `Contient_Tag` et `Hashtag` pour afficher les publications d'un hashtag precis (`WHERE h.nom_hashtag = :nom_hashtag`). Fonctionnel.
+
+![Lier un hashtag a une publication et rechercher par hashtag](./images/bdd_hashtag.png)
+
+## Amis, messagerie et groupes
+
+La demande d'ami est un `INSERT INTO Ami` (statut, date, demandeur, receveur) ; l'envoi d'un message dans un groupe ou un MP insere dans Message puis le `SELECT ... ORDER BY date_envoie ASC` liste la conversation ; la reaction associe un emoji a un message via `Reaction_Msg`. Fonctionnel.
+
+![Envoi d'une demande d'ami](./images/bdd_ami_demande.png)
+
+![Envoi d'un message dans un groupe / MP](./images/bdd_message_envoi.png)
+
+![Liste des messages d'une conversation](./images/bdd_messages_liste.png)
+
+![Reaction associee a un message](./images/bdd_reaction_message.png)
+
+## Moderation : signalements et bannissements
+
+Un signalement sur une publication (utilisateur humain) insere dans `Signalement` lie a la publication ; un signalement sur un commentaire passe par la table `Concerner_Com` pour ne pas melanger les identifiants. Le tableau de bord de moderation affiche les signalements « En attente » (avec le plaignant, ou « [Systeme Automatique] » pour les signalements automatiques), puis le moderateur passe le statut a « Traite ». Fonctionnel.
+
+![Signalement sur une publication](./images/bdd_signalement_publication.png)
+
+![Signalement sur un commentaire](./images/bdd_signalement_commentaire.png)
+
+![Dashboard moderation : signalements en attente](./images/bdd_moderation_attente.png)
+
+![Modification du statut d'un signalement](./images/bdd_signalement_statut.png)
+
+La moderation masque une publication (`est_cacher = 1`) ou la supprime en soft delete (`est_supprimer = 1`), et prononce un bannissement via `INSERT INTO Bannissement` (motif, duree en jours, caractere definitif, date de debut, utilisateur). Fonctionnel.
+
+![Masquage d'une publication (est_cacher = 1)](./images/bdd_publication_masquer.png)
+
+![Suppression logique d'une publication (est_supprimer = 1)](./images/bdd_publication_supprimer.png)
+
+![Bannissement d'un utilisateur](./images/bdd_bannissement.png)
