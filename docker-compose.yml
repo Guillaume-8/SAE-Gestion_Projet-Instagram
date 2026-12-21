@@ -1,0 +1,86 @@
+# LifeInvader — pile complète en conteneurs (SAÉ 5.02)
+#
+#   web         Apache : fichiers statiques du dossier frontend/ + reverse proxy
+#   api         API publications (Node 20 + MariaDB)
+#   messagerie  Messagerie temps réel (Node 20 + SQLite)
+#   mariadb     Base PhotoVideo, initialisée depuis database/photovideo-dump.sql
+#
+# Démarrage :  docker compose up -d --build
+# Accès :      http://localhost:8080   (panneau admin : /admin.html)
+#
+# Les identifiants ci-dessous sont ceux du développement : en cas de dépôt
+# public, passer par un fichier .env non versionné (voir .env.example).
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: lifeinvader-db
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MARIADB_DATABASE: PhotoVideo
+    volumes:
+      - db-data:/var/lib/mysql
+      # Rejoué uniquement au premier démarrage, quand db-data est vide.
+      - ./database/photovideo-dump.sql:/docker-entrypoint-initdb.d/01-dump.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - lifeinvader
+
+  api:
+    build: ./backend-api
+    container_name: lifeinvader-api
+    environment:
+      PORT: 3001
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      DB_NAME: PhotoVideo
+      TOKEN_SECRET: ${TOKEN_SECRET:-sae502-instaclone-secret-a-changer}
+    volumes:
+      # Montage du dossier réel : les images de démonstration déjà présentes
+      # restent visibles, et les nouveaux envois sont conservés sur la machine.
+      - ./backend-api/uploads:/app/uploads
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - lifeinvader
+
+  messagerie:
+    build: ./backend-messagerie
+    container_name: lifeinvader-messagerie
+    environment:
+      PORT: 3000
+      DB_FILE: /app/data/database_lifeinvader.db
+    volumes:
+      - ./backend-messagerie/uploads:/app/uploads
+      - msg-data:/app/data
+    networks:
+      - lifeinvader
+
+  web:
+    image: httpd:2.4
+    container_name: lifeinvader-web
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/local/apache2/htdocs:ro
+      - ./docker/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+    depends_on:
+      - api
+      - messagerie
+    networks:
+      - lifeinvader
+
+volumes:
+  db-data:
+  msg-data:
+
+networks:
+  lifeinvader:
+    driver: bridge
