@@ -1,8 +1,18 @@
 {
-  "devDependencies": {
-    "typedoc": "^0.28.20"
+  "name": "lifeinvader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LifeInvader — clone d'Instagram (SAÉ 5.02, BUT R&T) : SPA Apache, API MariaDB, messagerie temps réel",
+  "engines": {
+    "node": ">=18"
   },
   "scripts": {
+    "postinstall": "npm --prefix backend-api install && npm --prefix backend-messagerie install",
+    "start": "node scripts/start-all.js",
+    "test": "npm --prefix backend-api test",
     "docs:code": "typedoc --out docs/code-reference frontend/js/"
+  },
+  "devDependencies": {
+    "typedoc": "^0.28.20"
   }
 }
