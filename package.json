@@ -10,7 +10,7 @@
     "postinstall": "npm --prefix backend-api install && npm --prefix backend-messagerie install",
     "start": "node scripts/start-all.js",
     "test": "npm --prefix backend-api test",
-    "docs:code": "typedoc --out docs/code-reference frontend/js/"
+    "docs:code": "typedoc --out documentation/static/code-reference frontend/js/"
   },
   "devDependencies": {
     "typedoc": "^0.28.20"

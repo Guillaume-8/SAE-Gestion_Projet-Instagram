@@ -1,9 +1,13 @@
 # LifeInvader — SAÉ 5.02
 
 Clone d'Instagram réalisé dans le cadre de la SAÉ 5.02 du BUT Réseaux &
-Télécommunications (3ᵉ année). Le projet est découpé en plusieurs branches :
-celle-ci (`Web_Apache`) porte le **front-end** et les deux backends qui
-l'alimentent.
+Télécommunications (3ᵉ année). La branche `main` réunit l'ensemble du projet :
+le front-end, les deux backends et la documentation.
+
+- Dépôt : [Guillaume-8/SAE-Gestion_Projet-Instagram](https://github.com/Guillaume-8/SAE-Gestion_Projet-Instagram)
+- Suivi des tâches : [Tableau Trello RT32 — SAÉ 5.02](https://trello.com/b/DEecx9u5/tableau-trello-rt32-sae-502)
+- Documentation : site Docusaurus dans `documentation/`
+- Rapport de gestion de projet : [RAPPORT-GESTION-PROJET.pdf](RAPPORT-GESTION-PROJET.pdf)
 
 - Application : SPA en JavaScript natif (modules ES6), servie par Apache
 - API publications : Node.js + Express + **MariaDB** (base `PhotoVideo`), port 3001
@@ -288,6 +292,11 @@ Un test navigateur rapide : ouvrir `#/feed`, `#/profile`, `#/friends`,
 Yanis (chef de projet), Thomas (Scrum master), Guillaume (product owner),
 Eren (responsable front-end), Mathias (responsable back-end), Enes
 (responsable tests), Mathéo, Tanguy, Jonathan, Pierre.
+
+- **Dépôt GitHub** : [Guillaume-8/SAE-Gestion_Projet-Instagram](https://github.com/Guillaume-8/SAE-Gestion_Projet-Instagram)
+- **Tableau Trello** : [Tableau Trello RT32 — SAÉ 5.02](https://trello.com/b/DEecx9u5/tableau-trello-rt32-sae-502)
+- **Site de documentation** : `documentation/` (Docusaurus)
+- **Rapport de gestion de projet** : [`RAPPORT-GESTION-PROJET.pdf`](RAPPORT-GESTION-PROJET.pdf)
 
 ---
 

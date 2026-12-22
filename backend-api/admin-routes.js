@@ -37,7 +37,13 @@ async function utilisateurCourant(req) {
   };
 }
 
-/** Middleware : modérateur ou administrateur. */
+/**
+ * Middleware : autorise les rôles modérateur et administrateur.
+ * @param {Object} req Requête Express.
+ * @param {Object} res Réponse Express.
+ * @param {Function} next Suite du traitement.
+ * @return {Promise<void>} Répond 401 ou 403, sinon passe la main.
+ */
 async function requireModOrAdmin(req, res, next) {
   try {
     const user = await utilisateurCourant(req);
@@ -56,7 +62,13 @@ async function requireModOrAdmin(req, res, next) {
   }
 }
 
-/** Middleware : administrateur uniquement. */
+/**
+ * Middleware : réservé au rôle administrateur.
+ * @param {Object} req Requête Express.
+ * @param {Object} res Réponse Express.
+ * @param {Function} next Suite du traitement.
+ * @return {Promise<void>} Répond 401 ou 403, sinon passe la main.
+ */
 async function requireAdmin(req, res, next) {
   try {
     const user = await utilisateurCourant(req);

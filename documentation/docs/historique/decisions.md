@@ -81,6 +81,27 @@ thème. La compatibilité a primé sur la cohérence du nom.
 Les photos d'origine (plusieurs Mo) saturaient le réseau local et ralentissaient
 le fil. 640 px suffisent pour les cartes et la visionneuse.
 
+## MariaDB pour l'API, SQLite pour la messagerie
+
+Le sujet propose SQLite. Nous avons gardé SQLite là où il est pertinent et
+retenu MariaDB pour l'API.
+
+**Décision** : deux moteurs, chacun sur son périmètre.
+
+| Base | Périmètre | Raison |
+| --- | --- | --- |
+| SQLite (`backend-messagerie/bdd.js`) | conversations, messages, réactions | un seul fichier, aucune jointure complexe, sauvegarde triviale |
+| MariaDB (`backend-api/db.js`) | publications, profils, amis, signalements, modération | 18 tables liées par des clés étrangères et des requêtes à quatre jointures (panneau d'administration, fil d'actualité) |
+
+Avec SQLite, l'API aurait imposé de dénormaliser (répéter l'auteur dans chaque
+publication, stocker les signalements dans une colonne texte) et de gérer à la
+main des contraintes d'intégrité que MariaDB assure. Les deux serveurs restent
+indépendants : la messagerie continue de fonctionner si MariaDB est arrêtée.
+
+**Conséquence** : l'installation demande MariaDB en plus de Node.js ; c'est
+documenté dans `installation/prerequis.md` et pris en charge par le
+`docker-compose.yml`.
+
 ## Ce qui a été écarté
 
 | Piste | Raison du rejet |
