@@ -4,7 +4,7 @@
 
 import {
   toggleLike, toggleDislike, toggleSavedPost, republishPost, reportPost,
-  reportComment,
+  reportComment, toggleCommentLike, toggleCommentDislike,
   getPostById, DEFAULT_AVATAR,
 } from './api.js';
 import { attachMediaFallback } from './media-fallback.js';
@@ -333,12 +333,17 @@ function renderModal(post) {
       if (comment) {
         const aime = !comment.liked;
         comment.liked = aime;
-        comment.likesCount = Math.max(0, (comment.likesCount || 0) + (aime ? 1 : -1));
+        if (aime) comment.disliked = false;
 
-        // Les deux réactions sont exclusives.
-        if (aime && comment.disliked) {
-          comment.disliked = false;
-          comment.dislikesCount = Math.max(0, (comment.dislikesCount || 0) - 1);
+        try {
+          const etat = await toggleCommentLike(commentId, aime);
+          comment.likesCount = etat.likesCount;
+          comment.dislikesCount = etat.dislikesCount;
+        } catch (erreur) {
+          // Serveur injoignable : on garde l'affichage local cohérent.
+          comment.likesCount = Math.max(0, (comment.likesCount || 0) + (aime ? 1 : -1));
+          if (aime) comment.dislikesCount = Math.max(0, (comment.dislikesCount || 0) - 1);
+          console.warn('Réaction non enregistrée :', erreur.message);
         }
 
         rafraichirActionsCommentaire(comment);
@@ -355,11 +360,16 @@ function renderModal(post) {
       if (comment) {
         const deteste = !comment.disliked;
         comment.disliked = deteste;
-        comment.dislikesCount = Math.max(0, (comment.dislikesCount || 0) + (deteste ? 1 : -1));
+        if (deteste) comment.liked = false;
 
-        if (deteste && comment.liked) {
-          comment.liked = false;
-          comment.likesCount = Math.max(0, (comment.likesCount || 0) - 1);
+        try {
+          const etat = await toggleCommentDislike(commentId, deteste);
+          comment.likesCount = etat.likesCount;
+          comment.dislikesCount = etat.dislikesCount;
+        } catch (erreur) {
+          comment.dislikesCount = Math.max(0, (comment.dislikesCount || 0) + (deteste ? 1 : -1));
+          if (deteste) comment.likesCount = Math.max(0, (comment.likesCount || 0) - 1);
+          console.warn('Réaction non enregistrée :', erreur.message);
         }
 
         rafraichirActionsCommentaire(comment);

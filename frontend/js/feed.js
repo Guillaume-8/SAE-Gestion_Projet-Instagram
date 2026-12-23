@@ -11,6 +11,8 @@ import {
   republishPost,
   addComment,
   reportComment,
+  toggleCommentLike,
+  toggleCommentDislike,
   toggleSavedPost, DEFAULT_AVATAR,
 } from './api.js';
 import { showPostModal } from './post-modal.js';
@@ -415,8 +417,15 @@ function setupEventDelegation(container) {
       const item = btnAime.closest('.comment-item');
       const aime = !btnAime.classList.contains('active');
       btnAime.classList.toggle('active', aime);
-      // Une seule réaction à la fois.
+      // Une seule réaction à la fois, et elle est enregistrée côté serveur.
       item?.querySelector('.btn-comment-dislike')?.classList.remove('active');
+
+      const commentId = parseInt(item?.dataset.commentId, 10);
+      if (commentId) {
+        toggleCommentLike(commentId, aime).catch((erreur) => {
+          console.warn('Réaction non enregistrée :', erreur.message);
+        });
+      }
       return;
     }
 
@@ -426,6 +435,13 @@ function setupEventDelegation(container) {
       const deteste = !btnDeteste.classList.contains('active');
       btnDeteste.classList.toggle('active', deteste);
       item?.querySelector('.btn-comment-like')?.classList.remove('active');
+
+      const commentId = parseInt(item?.dataset.commentId, 10);
+      if (commentId) {
+        toggleCommentDislike(commentId, deteste).catch((erreur) => {
+          console.warn('Réaction non enregistrée :', erreur.message);
+        });
+      }
       return;
     }
 

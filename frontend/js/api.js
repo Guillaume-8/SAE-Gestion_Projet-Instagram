@@ -300,6 +300,66 @@ export async function createPost(postData) {
  * @param {boolean} liked État souhaité.
  * @return {Promise<Object>} Nouvel état.
  */
+/**
+ * Pose ou retire un like sur un commentaire.
+ *
+ * @param {number} commentId Identifiant du commentaire.
+ * @param {boolean} liked Vrai pour aimer, faux pour retirer le like.
+ * @return {Promise<{likesCount: number, dislikesCount: number,
+ *     liked: boolean, disliked: boolean}>} Nouvel état.
+ */
+export async function toggleCommentLike(commentId, liked) {
+  return envoyerReactionCommentaire(commentId, 'like', {like: liked});
+}
+
+/**
+ * Pose ou retire un dislike sur un commentaire.
+ *
+ * @param {number} commentId Identifiant du commentaire.
+ * @param {boolean} disliked Vrai pour ne plus aimer, faux pour retirer.
+ * @return {Promise<{likesCount: number, dislikesCount: number,
+ *     liked: boolean, disliked: boolean}>} Nouvel état.
+ */
+export async function toggleCommentDislike(commentId, disliked) {
+  return envoyerReactionCommentaire(commentId, 'dislike', {dislike: disliked});
+}
+
+/**
+ * Envoie une réaction de commentaire à l'API, avec repli local.
+ *
+ * @param {number} commentId Identifiant du commentaire.
+ * @param {string} action 'like' ou 'dislike'.
+ * @param {Object} corps Corps JSON attendu par la route.
+ * @return {Promise<Object>} Compteurs et état renvoyés par le serveur.
+ */
+async function envoyerReactionCommentaire(commentId, action, corps) {
+  if (authToken && (await isRealApiAvailable())) {
+    try {
+      const response = await apiFetch(`/comments/${commentId}/${action}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', ...authHeaders()},
+        body: JSON.stringify(corps),
+      });
+      if (response.status === 401) {
+        setAuthToken(null); // jeton expiré : repli local
+      } else if (response.ok) {
+        return await response.json();
+      } else {
+        throw new Error(`Erreur: ${response.status}`);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiUnavailable)) throw error;
+      console.warn('API indisponible — repli local pour la réaction');
+      realApiAvailable = false;
+    }
+  }
+
+  // Repli : le serveur n'est pas joignable, on renvoie un état neutre que
+  // l'appelant complète localement.
+  return {likesCount: 0, dislikesCount: 0, liked: Boolean(corps.like),
+    disliked: Boolean(corps.dislike), horsLigne: true};
+}
+
 export async function toggleLike(postId, liked) {
   // --- API réelle (MariaDB) ---
   if (authToken && (await isRealApiAvailable())) {

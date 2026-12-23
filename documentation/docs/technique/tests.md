@@ -55,7 +55,7 @@ Pour un fichier MP4 ou WebM, la bande de filtres est masquée et l'aperçu devie
 
 ## Interactions sur une publication (T6)
 
-Like et dislike sont exclusifs, le commentaire s'affiche, la republication est unique (le bouton disparaît ensuite) et le signalement est enregistré avec le statut « En attente ». Fonctionnel (limite : le like d'un commentaire n'est pas persisté, voir la synthèse plus bas).
+Like et dislike sont exclusifs, le commentaire s'affiche, la republication est unique (le bouton disparaît ensuite) et le signalement est enregistré avec le statut « En attente ». Fonctionnel : le like et le dislike d'un commentaire sont enregistrés en base (table `Like_Commentaire`), et les deux réactions restent exclusives.
 
 ![Boutons like / dislike et compteurs](./images/interaction_like_dislike.png)
 
@@ -116,7 +116,7 @@ L'accès au panneau d'administration est filtré par le rôle : 401 sans jeton, 
 | T3 — Fil et médias | OK | Six images servies par l'API |
 | T4 — Publication photo | OK | Filtre appliqué avant envoi |
 | T5 — Publication vidéo | OK | Pas de filtres sur vidéo |
-| T6 — Interactions | LIMITE | Like de commentaire non persisté |
+| T6 — Interactions | OK | Like et dislike de commentaire persistés |
 | T7 — Édition du profil | OK | Validations serveur actives |
 | T8 — Amis | OK | Calcul sur la table Ami |
 | T9 — Messagerie | OK | Temps réel + médias |

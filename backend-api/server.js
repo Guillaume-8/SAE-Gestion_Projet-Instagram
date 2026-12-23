@@ -26,6 +26,8 @@
  *   POST /api/posts/:id/share      Partage — incrémente nombre_repost
  *   POST /api/posts/:id/republish  Repartage (table Repartager) (auth)
  *   POST /api/posts/:id/report     Signalement (table Signalement) (auth)
+ *   POST /api/comments/:id/like    Like d'un commentaire (auth)
+ *   POST /api/comments/:id/dislike Dislike d'un commentaire (auth)
  *   GET  /api/posts/:id/comments   Commentaires d'une publication (public)
  *   POST /api/posts/:id/comments   Ajout d'un commentaire (auth)
  *   GET  /api/hashtags             Hashtags avec compteurs (public)
@@ -1278,6 +1280,81 @@ app.post('/api/posts/:id/report', authRequired, async (req, res) => {
 });
 
 /**
+ * Compte les réactions d'un commentaire.
+ * @param {number} commentId Identifiant du commentaire.
+ * @return {Promise<{likesCount: number, dislikesCount: number}>} Compteurs.
+ */
+async function getCommentLikeCounts(commentId) {
+  const [[likes]] = await db.query(
+    `SELECT COUNT(*) AS c FROM Like_Commentaire
+     WHERE id_commentaire = ? AND est_un_like = 1`,
+    [commentId],
+  );
+  const [[dislikes]] = await db.query(
+    `SELECT COUNT(*) AS c FROM Like_Commentaire
+     WHERE id_commentaire = ? AND est_un_like = 0`,
+    [commentId],
+  );
+  return {likesCount: Number(likes.c) || 0, dislikesCount: Number(dislikes.c) || 0};
+}
+
+/**
+ * Enregistre ou retire la réaction d'un utilisateur sur un commentaire.
+ *
+ * Une seule ligne par couple (utilisateur, commentaire) : la contrainte de
+ * clé primaire garantit qu'on ne peut pas aimer et ne pas aimer en même temps.
+ *
+ * @param {number} commentId Identifiant du commentaire.
+ * @param {number} userId Identifiant de l'utilisateur.
+ * @param {?boolean} estUnLike true pour un like, false pour un dislike,
+ *     null pour retirer la réaction.
+ * @return {Promise<void>}
+ */
+async function enregistrerReactionCommentaire(commentId, userId, estUnLike) {
+  await db.query(
+    'DELETE FROM Like_Commentaire WHERE id_utilisateur = ? AND id_commentaire = ?',
+    [userId, commentId],
+  );
+  if (estUnLike !== null) {
+    await db.query(
+      `INSERT INTO Like_Commentaire (id_utilisateur, id_commentaire, est_un_like)
+       VALUES (?, ?, ?)`,
+      [userId, commentId, estUnLike ? 1 : 0],
+    );
+  }
+}
+
+/** POST /api/comments/:id/like — like ou retrait du like d'un commentaire. */
+app.post('/api/comments/:id/like', authRequired, async (req, res) => {
+  try {
+    const commentId = parseInt(req.params.id, 10);
+    const {like} = req.body || {};
+
+    await enregistrerReactionCommentaire(commentId, req.userId, like ? true : null);
+    const counts = await getCommentLikeCounts(commentId);
+    res.json({...counts, liked: Boolean(like), disliked: false});
+  } catch (err) {
+    console.error('Erreur like commentaire :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
+  }
+});
+
+/** POST /api/comments/:id/dislike — dislike ou retrait du dislike. */
+app.post('/api/comments/:id/dislike', authRequired, async (req, res) => {
+  try {
+    const commentId = parseInt(req.params.id, 10);
+    const {dislike} = req.body || {};
+
+    await enregistrerReactionCommentaire(commentId, req.userId, dislike ? false : null);
+    const counts = await getCommentLikeCounts(commentId);
+    res.json({...counts, liked: false, disliked: Boolean(dislike)});
+  } catch (err) {
+    console.error('Erreur dislike commentaire :', err.message);
+    res.status(500).json({error: 'Erreur serveur'});
+  }
+});
+
+/**
  * POST /api/comments/:id/report — signalement d'un commentaire.
  *
  * Le signalement porte sur la publication du commentaire (colonne
@@ -1323,19 +1400,36 @@ app.post('/api/comments/:id/report', authRequired, async (req, res) => {
 // ============================================================
 
 /** GET /api/posts/:id/comments — liste des commentaires. */
-app.get('/api/posts/:id/comments', async (req, res) => {
+app.get('/api/posts/:id/comments', authOptional, async (req, res) => {
   try {
     const postId = parseInt(req.params.id, 10);
     const [rows] = await db.query(
       `SELECT c.id_commentaire AS id, c.contenu AS text,
-              c.date_commentaire AS createdAt, u.pseudonyme AS author
+              c.date_commentaire AS createdAt, u.pseudonyme AS author,
+              (SELECT COUNT(*) FROM Like_Commentaire lc
+                WHERE lc.id_commentaire = c.id_commentaire
+                  AND lc.est_un_like = 1) AS likesCount,
+              (SELECT COUNT(*) FROM Like_Commentaire lc
+                WHERE lc.id_commentaire = c.id_commentaire
+                  AND lc.est_un_like = 0) AS dislikesCount,
+              moi.est_un_like AS maReaction
        FROM Commentaire c
        JOIN Utilisateur u ON c.id_utilisateur = u.id_utilisateur
+       LEFT JOIN Like_Commentaire moi
+              ON moi.id_commentaire = c.id_commentaire
+             AND moi.id_utilisateur = ?
        WHERE c.id_publication = ?
        ORDER BY c.date_commentaire ASC`,
-      [postId],
+      [req.userId || 0, postId],
     );
-    res.json(rows);
+
+    res.json(rows.map((ligne) => ({
+      ...ligne,
+      likesCount: Number(ligne.likesCount) || 0,
+      dislikesCount: Number(ligne.dislikesCount) || 0,
+      liked: ligne.maReaction === 1,
+      disliked: ligne.maReaction === 0,
+    })));
   } catch (err) {
     console.error('Erreur commentaires :', err.message);
     res.status(500).json({error: 'Erreur serveur'});
