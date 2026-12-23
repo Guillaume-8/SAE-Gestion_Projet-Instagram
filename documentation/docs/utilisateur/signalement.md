@@ -6,7 +6,7 @@ sidebar_position: 4
 
 # Signalements et modération
 
-Ce guide explique comment signaler une publication ou un commentaire sur **LifeInvader**, comment fonctionne la détection automatique par l'IA, quels sont les droits des modérateurs et des administrateurs, et comment utiliser le panneau de modération.
+Ce guide explique comment signaler une publication ou un commentaire sur **LifeInvader**, comment fonctionne la détection automatique par l'IA, quels sont les droits des modérateurs et des administrateurs, et comment utiliser le panneau de modération (`/admin`).
 
 ## 1. Signaler un contenu
 
@@ -32,7 +32,7 @@ En complément des signalements humains, un système de détection automatique a
 
 ## 2. Rôles : Modérateur et Administrateur
 
-L'accès au panneau de modération (`/admin`) est réservé au staff. Par défaut, un compte sans droits dispose du rôle **Utilisateur** et reçoit un refus d'accès (`403`). Les fonctionnalités affichées s'adaptent automatiquement au rôle connecté :
+L'accès au panneau de modération (`/admin`) est réservé au staff. Par défaut, un compte sans droits dispose du rôle **Utilisateur** et reçoit un refus d'accès (`403`). Les fonctionnalités affichées s'adaptent automatiquement au rôle connecté et sont vérifiées côté serveur :
 
 | Fonctionnalité | Utilisateur | Modérateur | Administrateur |
 | :--- | :---: | :---: | :---: |
@@ -53,7 +53,7 @@ L'accès au panneau de modération (`/admin`) est réservé au staff. Par défau
 
 > **Sécurité :** un administrateur ne peut ni se bannir, ni supprimer son propre compte, ni modifier le rôle ou bannir un autre administrateur.
 
-*(En phase de test, un sélecteur **Mode actif** en haut à droite de l'interface permet de basculer entre **Administrateur** et **Modérateur**.)*
+*En phase de test, un sélecteur **Mode actif** en haut à droite de l'interface permet de basculer entre **Administrateur** et **Modérateur**.*
 
 ## 3. Utiliser le panneau de modération (`/admin`)
 
@@ -61,9 +61,7 @@ En haut de la page, quatre indicateurs récapitulent l'état de la plateforme en
 
 ### Onglet « En attente »
 
-Cet onglet centralise tous les contenus en attente de traitement.
-
-![Vue globale de l'onglet En attente](/img/admin-attente.png)
+Cet onglet centralise tous les contenus en attente de traitement sous forme de cartes.
 
 * **Filtres et tris :**
   * **Source :** *Toutes les sources*, *Alertes IA uniquement* ou *Signalements humains uniquement*.
@@ -86,8 +84,6 @@ Cliquer sur le pseudonyme d'un utilisateur (ou sur **Gérer le compte**) ouvre s
 * **Posts supprimés** par la modération.
 * **Bannissements** enregistrés.
 
-![Profil de modération d'un utilisateur](/img/admin-profil.png)
-
 Les **Administrateurs** y disposent également des actions pour **Nommer modérateur** ou **Rétrograder en utilisateur**, **Bannir le compte** ou **Supprimer définitivement le compte** (avec nettoyage des données liées).
 
 ### Bannissement d'un utilisateur *(Administrateur)*
@@ -101,20 +97,14 @@ Lors du clic sur **Bannir**, une fenêtre demande obligatoirement :
 
 Conserve la trace d'audit de tous les signalements déjà traités avec leur statut final (**Traité (Supprimé)**, **Traité (Masqué)** ou **Traité (Ignoré)**), le type de contenu, la date et l'heure, le motif, la source (**Système IA** ou pseudo du plaignant) et un lien vers l'auteur ciblé.
 
-![Onglet Historique des signalements](/img/admin-historique.png)
-
 ### Onglet « Bannis »
 
 Liste l'ensemble des comptes sanctionnés, triés par sévérité (bannissements définitifs en premier, puis par durée décroissante). Une mention **Expiré** apparaît lorsque la date de fin d'une suspension temporaire est dépassée.
-
-![Onglet Comptes bannis](/img/admin-bannis.png)
 
 Une barre de recherche filtre la liste par pseudonyme ou par motif. Les **Administrateurs** peuvent révoquer une sanction à tout moment via **Lever la restriction**.
 
 ### Onglet « Utilisateurs » *(Administrateur)*
 
 Accessible uniquement aux administrateurs, cet onglet affiche l'annuaire complet des membres classés hiérarchiquement (**Administrateurs**, puis **Modérateurs**, puis **Utilisateurs**), avec leur nombre de bannissements et un badge **Banni** en cas de sanction active.
-
-![Onglet Utilisateurs](/img/admin-utilisateurs.png)
 
 Il propose une barre de recherche (par pseudo, nom ou rôle) et un filtre déroulant par rôle. Le bouton **Gérer le compte** ouvre directement le profil de modération de l'utilisateur.
